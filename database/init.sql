@@ -25,9 +25,14 @@
 \i 01_schema/orders.sql
 \i 01_schema/order_details.sql
 \i 01_schema/transactions.sql
+\i 01_schema/disputes.sql
 \i 01_schema/shopping_carts.sql
 \i 01_schema/shopping_cart_items.sql
+\i 01_schema/wishlists.sql
+\i 01_schema/product_questions.sql
 \i 01_schema/reviews.sql
+\i 01_schema/product_reports.sql
+\i 01_schema/search_logs.sql
 \i 01_schema/system_logs.sql
 \i 01_schema/system_feedback.sql
 \i 01_schema/violation_logs.sql

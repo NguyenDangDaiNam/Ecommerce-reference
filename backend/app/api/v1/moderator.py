@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_moderator, get_db
@@ -10,6 +10,7 @@ from app.models import User
 from app.schemas import (
     Message,
     ProductApprovalRequest,
+    ProductReportResponse,
     ProductResponse,
     ReviewResponse,
     UserBanRequest,
@@ -38,9 +39,27 @@ def change_product_status(
     return crud_product.moderate(db, product, approval.status, moderator.user_id, approval.reason)
 
 
+@router.get("/reports", response_model=list[ProductReportResponse])
+def list_product_reports(
+    status_filter: int | None = Query(None, ge=0, le=2),
+    db: Session = Depends(get_db),
+):
+    return crud_moderator.get_product_reports(db, status=status_filter)
+
+
+@router.post("/reports/{report_id}/handle", response_model=ProductReportResponse)
+def handle_product_report(
+    report_id: int,
+    dismiss: bool = Query(False),
+    moderator: User = Depends(get_current_moderator),
+    db: Session = Depends(get_db),
+):
+    return crud_moderator.handle_product_report(db, report_id, moderator.user_id, dismiss=dismiss)
+
+
 @router.get("/reviews/violations", response_model=list[ReviewResponse])
 def get_violation_reviews(db: Session = Depends(get_db)):
-    """Reviews submitted with rating 0, i.e. reports from buyers."""
+    """Legacy endpoint kept for backward compatibility (reports now live in /moderator/reports)."""
     return crud_moderator.get_reported_reviews(db)
 
 

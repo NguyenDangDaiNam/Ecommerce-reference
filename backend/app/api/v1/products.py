@@ -11,6 +11,8 @@ from app.models import Product, User
 from app.schemas import (
     Message,
     ProductDetailResponse,
+    ProductReportCreate,
+    ProductReportResponse,
     ProductResponse,
     ProductUpdate,
     ReviewCreate,
@@ -52,7 +54,9 @@ def list_products(
 ):
     """Approved products. Logged-in sellers don't see their own listings."""
     if search:
-        products = crud_product.search(db, search, skip=skip, limit=limit)
+        products = crud_product.search(
+            db, search, skip=skip, limit=limit, user_id=current_user.user_id if current_user else None
+        )
     elif category_id:
         products = crud_product.get_by_category(db, category_id, skip=skip, limit=limit)
     else:
@@ -118,6 +122,7 @@ async def create_product(
     condition_rating: int | None = Form(None),
     warranty_months: int = Form(0),
     transfer_method: int = Form(1),
+    pickup_province: str | None = Form(None),
     current_user: User = Depends(customer),
     db: Session = Depends(get_db),
 ):
@@ -142,6 +147,7 @@ async def create_product(
             "condition_rating": condition_rating,
             "warranty_months": warranty_months,
             "transfer_method": transfer_method,
+            "pickup_province": pickup_province,
         },
     )
 
@@ -209,8 +215,19 @@ def create_product_review(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Rating 0 is a violation report and lands in the moderator queue."""
+    """Verified-purchase product review (rating 1-5)."""
     return crud_product.create_review(db, product_id, review_in, buyer_id=current_user.user_id)
+
+
+@router.post("/{product_id}/reports", response_model=ProductReportResponse, status_code=status.HTTP_201_CREATED)
+def create_product_report(
+    product_id: int,
+    report_in: ProductReportCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Report a violating product listing to moderators."""
+    return crud_product.create_report(db, product_id, reporter_id=current_user.user_id, report_in=report_in)
 
 
 # ---------- moderation ----------

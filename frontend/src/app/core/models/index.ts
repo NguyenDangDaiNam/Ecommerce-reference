@@ -46,6 +46,7 @@ export interface Review {
 export interface Product {
   product_id: number;
   title: string;
+  slug?: string;
   description?: string;
   price: number;
   quantity: number;
@@ -54,6 +55,8 @@ export interface Product {
   status: number;
   reject_reason?: string;
   view_count: number;
+  avg_rating?: number;
+  review_count?: number;
   video_url?: string;
   condition_rating?: number;  
   warranty_months?: number;
@@ -61,6 +64,7 @@ export interface Product {
   created_at: string;
   updated_at?: string;
   transfer_method: number;
+  pickup_province?: string;
   is_approved: boolean;
   product_images: ProductImage[];
   seller?: User;
@@ -84,12 +88,20 @@ export interface Voucher {
 export interface Order {
   order_id: number;
   buyer_id: number;
+  seller_id?: number;
+  checkout_group_id?: string;
   total_amount: number;
   discount_amount: number;
   shipping_fee: number;
   final_amount: number;
+  platform_fee?: number;
+  seller_payout?: number;
   order_status: number;
+  payment_status?: number;
   order_date: string;
+  receiver_name?: string;
+  receiver_phone?: string;
+  shipping_province?: string;
   voucher_id?: number;
   voucher?: Voucher;
   order_details: OrderDetail[];

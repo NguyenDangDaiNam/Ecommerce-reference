@@ -202,6 +202,9 @@ BEGIN
         WHEN 2 THEN 'Shipping'
         WHEN 3 THEN 'Delivered'
         WHEN 4 THEN 'Cancelled'
+        WHEN 5 THEN 'Completed'
+        WHEN 6 THEN 'Disputed'
+        WHEN 7 THEN 'Refunded'
         ELSE 'Unknown'
     END;
 END;
@@ -239,7 +242,7 @@ BEGIN
     INTO total_spent
     FROM "order"
     WHERE buyer_id = p_user_id
-    AND order_status IN (1, 2, 3) -- Confirmed, Shipping, Delivered
+    AND order_status IN (1, 2, 3, 5) -- Confirmed, Shipping, Delivered, Completed
     AND is_deleted = FALSE;
 
     RETURN total_spent;
@@ -255,13 +258,11 @@ RETURNS DECIMAL(18,2) AS $$
 DECLARE
     total_revenue DECIMAL(18,2);
 BEGIN
-    SELECT COALESCE(SUM(od.price_at_purchase * od.quantity), 0)
+    SELECT COALESCE(SUM(o.seller_payout), 0)
     INTO total_revenue
-    FROM order_detail od
-    JOIN product p ON od.product_id = p.product_id
-    JOIN "order" o ON od.order_id = o.order_id
-    WHERE p.seller_id = p_seller_id
-      AND o.order_status IN (1, 2, 3) -- Confirmed, Shipping, Delivered
+    FROM "order" o
+    WHERE o.seller_id = p_seller_id
+      AND o.order_status IN (1, 2, 3, 5) -- Confirmed, Shipping, Delivered, Completed
       AND o.is_deleted = FALSE;
 
     RETURN total_revenue;
@@ -276,3 +277,35 @@ BEFORE UPDATE ON product
 FOR EACH ROW
 WHEN (OLD.quantity != NEW.quantity)
 EXECUTE FUNCTION update_product_status_on_quantity();
+
+-- Keep product.avg_rating and product.review_count synchronized with review table
+CREATE OR REPLACE FUNCTION sync_product_rating()
+RETURNS TRIGGER AS $$
+DECLARE
+    target_product_id INT;
+BEGIN
+    target_product_id := COALESCE(NEW.product_id, OLD.product_id);
+
+    UPDATE product
+    SET avg_rating = COALESCE((
+            SELECT ROUND(AVG(rating)::numeric, 2)
+            FROM review
+            WHERE product_id = target_product_id AND is_deleted = FALSE
+        ), 0.00),
+        review_count = (
+            SELECT COUNT(*)
+            FROM review
+            WHERE product_id = target_product_id AND is_deleted = FALSE
+        )
+    WHERE product_id = target_product_id;
+
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public;
+
+DROP TRIGGER IF EXISTS trg_sync_product_rating ON review;
+CREATE TRIGGER trg_sync_product_rating
+AFTER INSERT OR UPDATE OR DELETE ON review
+FOR EACH ROW EXECUTE FUNCTION sync_product_rating();

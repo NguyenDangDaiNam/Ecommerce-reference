@@ -25,7 +25,7 @@ class CRUDAdmin:
             .filter(Product.status == ProductStatus.PENDING, Product.is_deleted == False)
             .scalar(),
             total_revenue=db.query(func.sum(Order.final_amount))
-            .filter(Order.order_status == OrderStatus.DELIVERED, Order.is_deleted == False)
+            .filter(Order.order_status.in_((OrderStatus.DELIVERED, OrderStatus.COMPLETED)), Order.is_deleted == False)
             .scalar()
             or 0,
         )

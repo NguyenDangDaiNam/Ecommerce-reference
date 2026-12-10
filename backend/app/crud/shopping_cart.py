@@ -1,8 +1,8 @@
 """Shopping cart.
 
-Stock is *reserved* when an item is added to the cart (product.quantity goes
-down) and released when it is removed. Rows are locked with SELECT ... FOR
-UPDATE so two buyers cannot reserve the last unit at the same time.
+Cart items no longer reserve or deduct `product.quantity`.
+Stock is checked against available inventory when adding/updating cart items,
+and is locked + deducted atomically at checkout (`crud_order.create_orders`).
 """
 
 from datetime import datetime
@@ -14,18 +14,9 @@ from app.core.exceptions import BadRequestError
 from app.models import Product, ShoppingCart, ShoppingCartItem
 
 
-def _release_stock(product: Product, quantity: int) -> None:
-    product.quantity += quantity
-    if product.quantity > 0 and product.status == ProductStatus.SOLD_OUT:
-        product.status = ProductStatus.APPROVED
-
-
-def _reserve_stock(product: Product, quantity: int) -> None:
-    if product.quantity < quantity:
+def _ensure_stock_available(product: Product, requested_qty: int) -> None:
+    if product.quantity < requested_qty:
         raise BadRequestError(f"Sản phẩm hiện chỉ còn {product.quantity} món. Vui lòng giảm số lượng!")
-    product.quantity -= quantity
-    if product.quantity == 0:
-        product.status = ProductStatus.SOLD_OUT
 
 
 class CRUDShoppingCart:
@@ -50,17 +41,16 @@ class CRUDShoppingCart:
     def get_item(self, db: Session, cart_item_id: int) -> ShoppingCartItem | None:
         return db.query(ShoppingCartItem).filter(ShoppingCartItem.cart_item_id == cart_item_id).first()
 
-    def _lock_product(self, db: Session, product_id: int, approved_only: bool = False) -> Product | None:
-        query = db.query(Product).filter(Product.product_id == product_id)
+    def _get_live_product(self, db: Session, product_id: int, approved_only: bool = False) -> Product | None:
+        query = db.query(Product).filter(Product.product_id == product_id, Product.is_deleted == False)
         if approved_only:
-            query = query.filter(Product.is_deleted == False, Product.status == ProductStatus.APPROVED)
-        return query.with_for_update().first()
+            query = query.filter(Product.status == ProductStatus.APPROVED)
+        return query.first()
 
     def add_item(self, db: Session, user_id: int, product_id: int, quantity: int) -> ShoppingCartItem:
-        product = self._lock_product(db, product_id, approved_only=True)
+        product = self._get_live_product(db, product_id, approved_only=True)
         if not product:
             raise BadRequestError("Sản phẩm không tồn tại hoặc đã bị xóa")
-        _reserve_stock(product, quantity)
 
         cart = self.get_or_create(db, user_id)
         item = (
@@ -68,8 +58,11 @@ class CRUDShoppingCart:
             .filter(ShoppingCartItem.cart_id == cart.cart_id, ShoppingCartItem.product_id == product_id)
             .first()
         )
+        target_qty = (item.quantity if item else 0) + quantity
+        _ensure_stock_available(product, target_qty)
+
         if item:
-            item.quantity += quantity
+            item.quantity = target_qty
         else:
             item = ShoppingCartItem(cart_id=cart.cart_id, product_id=product_id, quantity=quantity)
             db.add(item)
@@ -80,12 +73,10 @@ class CRUDShoppingCart:
         return item
 
     def update_quantity(self, db: Session, item: ShoppingCartItem, quantity: int) -> ShoppingCartItem:
-        product = self._lock_product(db, item.product_id)
-        diff = quantity - item.quantity
-        if diff > 0:
-            _reserve_stock(product, diff)
-        elif diff < 0:
-            _release_stock(product, -diff)
+        product = self._get_live_product(db, item.product_id, approved_only=True)
+        if not product:
+            raise BadRequestError("Sản phẩm không tồn tại hoặc không còn khả dụng")
+        _ensure_stock_available(product, quantity)
 
         item.quantity = quantity
         item.added_at = datetime.utcnow()
@@ -95,9 +86,6 @@ class CRUDShoppingCart:
         return item
 
     def remove_item(self, db: Session, item: ShoppingCartItem) -> None:
-        product = self._lock_product(db, item.product_id)
-        if product:
-            _release_stock(product, item.quantity)
         item.cart.last_updated = datetime.utcnow()
         db.delete(item)
         db.commit()
@@ -107,15 +95,12 @@ class CRUDShoppingCart:
         if not cart:
             return
         for item in list(cart.cart_items):
-            product = self._lock_product(db, item.product_id)
-            if product:
-                _release_stock(product, item.quantity)
             db.delete(item)
         cart.last_updated = datetime.utcnow()
         db.commit()
 
     def remove_ordered_products(self, db: Session, user_id: int, product_ids: list[int]) -> None:
-        """After checkout the reserved stock is consumed, so items are dropped without releasing it."""
+        """Drop ordered items from the buyer's cart after checkout."""
         cart = db.query(ShoppingCart).filter(ShoppingCart.user_id == user_id).first()
         if not cart or not product_ids:
             return

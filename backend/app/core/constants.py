@@ -1,5 +1,6 @@
 """Domain enums. They are IntEnums so they compare equal to the raw SMALLINT values in the DB."""
 
+from decimal import Decimal
 from enum import IntEnum
 
 
@@ -22,6 +23,23 @@ class OrderStatus(IntEnum):
     SHIPPING = 2
     DELIVERED = 3
     CANCELLED = 4
+    COMPLETED = 5
+    DISPUTED = 6
+    REFUNDED = 7
+
+
+class PaymentStatus(IntEnum):
+    UNPAID = 0
+    PAID_ESCROW_HELD = 1
+    RELEASED_TO_SELLER = 2
+    REFUNDED = 3
+
+
+class TransactionType(IntEnum):
+    PAYMENT = 0
+    ESCROW_RELEASE = 1
+    REFUND = 2
+    COMMISSION = 3
 
 
 class TransactionStatus(IntEnum):
@@ -29,6 +47,18 @@ class TransactionStatus(IntEnum):
     SUCCESS = 1
     FLAGGED = 2
     FAILED = 3
+
+
+class DisputeStatus(IntEnum):
+    PENDING = 0
+    REFUND_APPROVED = 1
+    REJECTED_RELEASE = 2
+
+
+class ReportStatus(IntEnum):
+    PENDING = 0
+    RESOLVED = 1
+    DISMISSED = 2
 
 
 class DiscountType(IntEnum):
@@ -46,5 +76,8 @@ class PaymentMethodId(IntEnum):
     BANK_TRANSFER = 5
 
 
-# A review with rating 0 is a violation report, not a real review.
+PLATFORM_FEE_RATE = Decimal("0.05")
+PAYMENT_TIMEOUT_MINUTES = 15
+
+# Legacy constant kept only for backward compatibility if referenced
 REPORT_RATING = 0

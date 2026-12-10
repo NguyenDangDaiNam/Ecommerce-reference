@@ -29,6 +29,7 @@ class CategoryUpdate(BaseModel):
 
 class CategoryResponse(CategoryBase, ORMModel):
     category_id: int
+    slug: str | None = None
     is_active: bool
     is_deleted: bool
     created_at: datetime
@@ -57,6 +58,7 @@ class ProductBase(BaseModel):
     condition_rating: int | None = Field(None, ge=1, le=10)
     warranty_months: int = 0
     transfer_method: int = Field(1, ge=1, le=2)  # 1: shipping, 2: meetup
+    pickup_province: str | None = Field(None, max_length=100)
 
 
 class ProductUpdate(BaseModel):
@@ -71,6 +73,7 @@ class ProductUpdate(BaseModel):
     condition_rating: int | None = None
     warranty_months: int | None = None
     transfer_method: int | None = None
+    pickup_province: str | None = Field(None, max_length=100)
 
 
 class StatusUpdate(BaseModel):
@@ -81,9 +84,12 @@ class StatusUpdate(BaseModel):
 class ProductResponse(ProductBase, ORMModel):
     product_id: int
     seller_id: int
+    slug: str | None = None
     status: int
     reject_reason: str | None = None
     view_count: int
+    avg_rating: Decimal = Decimal("0")
+    review_count: int = 0
     is_deleted: bool
     created_at: datetime
     updated_at: datetime | None = None
@@ -100,7 +106,8 @@ class ProductResponse(ProductBase, ORMModel):
 
 class ReviewCreate(BaseModel):
     product_id: int | None = None
-    rating: int = Field(..., ge=0, le=5)  # 0 = report a violation
+    order_id: int | None = None
+    rating: int = Field(..., ge=1, le=5)
     title: str | None = Field(None, max_length=255)
     content: str | None = None
 
@@ -109,18 +116,21 @@ class ProductReviewResponse(ORMModel):
     """Review as embedded in a product page."""
 
     review_id: int
+    order_id: int | None = None
     product_id: int
     buyer_id: int
     rating: int
     content: str | None = None
+    is_verified_purchase: bool = False
     created_at: datetime
     reviewer: UserResponse | None = None
 
 
 class ReviewResponse(ORMModel):
-    """Full review, used by moderation endpoints."""
+    """Full review."""
 
     review_id: int
+    order_id: int | None = None
     product_id: int | None = None
     buyer_id: int
     rating: int
@@ -132,6 +142,30 @@ class ReviewResponse(ORMModel):
     updated_at: datetime | None = None
     is_deleted: bool
     reviewer: UserResponse | None = None
+    product: ProductResponse | None = None
+
+
+# ---------- Product Report ----------
+
+
+class ProductReportCreate(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=255)
+    description: str | None = None
+    evidence_url: str | None = Field(None, max_length=500)
+
+
+class ProductReportResponse(ORMModel):
+    report_id: int
+    product_id: int
+    reporter_id: int
+    reason: str
+    description: str | None = None
+    evidence_url: str | None = None
+    status: int
+    handled_by: int | None = None
+    created_at: datetime
+    resolved_at: datetime | None = None
+    reporter: UserResponse | None = None
     product: ProductResponse | None = None
 
 

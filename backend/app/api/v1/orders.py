@@ -1,15 +1,20 @@
 import logging
+from datetime import datetime
 from decimal import Decimal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import any_user, customer, get_current_admin, get_db
-from app.core.constants import OrderStatus, RoleId, TransactionStatus
+from app.api.deps import any_user, customer, get_current_admin, get_current_moderator, get_db
+from app.core.constants import OrderStatus, PaymentStatus, RoleId, TransactionStatus
 from app.crud.order import calculate_discount, crud_order
 from app.crud.shopping_cart import crud_cart
-from app.models import ContactInfo, Order, PaymentMethod, Product, Transaction, User
+from app.models import ContactInfo, Dispute, Order, PaymentMethod, Product, Transaction, User
 from app.schemas import (
+    DisputeCreate,
+    DisputeResolve,
+    DisputeResponse,
     OrderCreate,
     OrderResponse,
     OrderUpdate,
@@ -30,7 +35,7 @@ def _get_order_for(db: Session, order_id: int, user: User) -> tuple[Order, bool,
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
     is_admin = user.has_role(RoleId.ADMIN)
-    is_seller = user.user_id in crud_order.get_seller_ids(db, order_id)
+    is_seller = order.seller_id == user.user_id
     if not (is_admin or is_seller or order.buyer_id == user.user_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permission denied")
     return order, is_admin, is_seller
@@ -64,8 +69,8 @@ def _validate_items(db: Session, order_in: OrderCreate, buyer: User) -> None:
             )
 
 
-def _place_order(db: Session, order_in: OrderCreate, buyer: User, contact: ContactInfo) -> Order:
-    return crud_order.create_order(
+def _place_orders(db: Session, order_in: OrderCreate, buyer: User, contact: ContactInfo) -> list[Order]:
+    return crud_order.create_orders(
         db=db,
         buyer_id=buyer.user_id,
         contact_id=order_in.contact_id,
@@ -76,6 +81,8 @@ def _place_order(db: Session, order_in: OrderCreate, buyer: User, contact: Conta
         notes=order_in.notes,
         shipping_address=order_in.shipping_address or contact.address,
         phone_number=order_in.phone_number or contact.phone_number,
+        receiver_name=order_in.receiver_name or contact.full_name,
+        shipping_province=order_in.shipping_province or contact.province,
     )
 
 
@@ -116,6 +123,49 @@ def get_seller_orders(
     return crud_order.get_by_seller(db, seller_id=current_user.user_id, skip=skip, limit=limit)
 
 
+@router.get("/group/{checkout_group_id}", response_model=list[OrderWithDetailsResponse])
+def get_orders_by_group(
+    checkout_group_id: UUID,
+    current_user: User = Depends(customer),
+    db: Session = Depends(get_db),
+):
+    orders = crud_order.get_by_checkout_group(db, checkout_group_id, current_user.user_id)
+    if not orders:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Checkout group not found")
+    related_ids = [o.order_id for o in orders]
+    for o in orders:
+        o.related_order_ids = related_ids
+    return orders
+
+
+@router.get("/disputes", response_model=list[DisputeResponse])
+def list_disputes(
+    status_filter: int | None = Query(None, ge=0, le=2),
+    moderator: User = Depends(get_current_moderator),
+    db: Session = Depends(get_db),
+):
+    query = db.query(Dispute)
+    if status_filter is not None:
+        query = query.filter(Dispute.status == status_filter)
+    return query.order_by(Dispute.created_at.desc()).all()
+
+
+@router.post("/disputes/{dispute_id}/resolve", response_model=DisputeResponse)
+def resolve_dispute(
+    dispute_id: int,
+    payload: DisputeResolve,
+    moderator: User = Depends(get_current_moderator),
+    db: Session = Depends(get_db),
+):
+    return crud_order.resolve_dispute(
+        db=db,
+        dispute_id=dispute_id,
+        resolver_id=moderator.user_id,
+        resolution_status=payload.status,
+        resolution_note=payload.resolution_note,
+    )
+
+
 @router.get("", response_model=list[OrderResponse])
 def list_orders(
     skip: int = Query(0, ge=0),
@@ -143,11 +193,15 @@ def create_order(order_in: OrderCreate, current_user: User = Depends(customer), 
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid payment method")
     _validate_items(db, order_in, current_user)
 
-    order = _place_order(db, order_in, current_user, contact)
+    orders = _place_orders(db, order_in, current_user, contact)
     crud_cart.remove_ordered_products(db, current_user.user_id, [i.product_id for i in order_in.order_items])
-    logger.info("Order placed", extra={"order_id": order.order_id, "amount": str(order.final_amount)})
-    db.refresh(order)
-    return order
+    primary = orders[0]
+    primary.related_order_ids = [o.order_id for o in orders]
+    logger.info(
+        "Order placed",
+        extra={"order_id": primary.order_id, "split_count": len(orders), "amount": str(primary.final_amount)},
+    )
+    return primary
 
 
 @router.put("/{order_id}", response_model=OrderResponse)
@@ -164,10 +218,35 @@ def update_order(
         is_admin or is_seller
     ):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only seller/admin can confirm/ship orders")
+    if new_status == OrderStatus.COMPLETED:
+        if not (is_admin or order.buyer_id == current_user.user_id):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only buyer or admin can complete order")
+        if order.order_status != OrderStatus.DELIVERED:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order must be delivered first")
     if new_status == OrderStatus.CANCELLED and order.order_status == OrderStatus.CANCELLED:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Order is already cancelled")
 
     return crud_order.update_status(db, order, new_status, tracking_number=order_update.tracking_number)
+
+
+@router.post("/{order_id}/disputes", response_model=DisputeResponse, status_code=status.HTTP_201_CREATED)
+def open_dispute(
+    order_id: int,
+    dispute_in: DisputeCreate,
+    current_user: User = Depends(customer),
+    db: Session = Depends(get_db),
+):
+    order = crud_order.get_by_id(db, order_id)
+    if not order or order.buyer_id != current_user.user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    return crud_order.create_dispute(
+        db=db,
+        order=order,
+        buyer_id=current_user.user_id,
+        reason=dispute_in.reason,
+        description=dispute_in.description,
+        evidence_urls=dispute_in.evidence_urls,
+    )
 
 
 @router.delete("/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -208,7 +287,7 @@ async def create_paypal_order(
     order = None
     if not order_in.voucher_code:
         order = crud_order.find_reusable_paypal_order(db, current_user.user_id, order_in.payment_method_id)
-    order = order or _place_order(db, order_in, current_user, contact)
+    order = order or _place_orders(db, order_in, current_user, contact)[0]
 
     paypal_order = await paypal.create_order(order.order_id, order.final_amount)
     return {"paypal": paypal_order, "internal_order_id": order.order_id}
@@ -239,10 +318,12 @@ async def capture_paypal_payment(
         message = "Giao dịch bị tạm giữ do rủi ro cao."
     else:
         order.order_status = OrderStatus.CONFIRMED
+        order.payment_status = PaymentStatus.PAID_ESCROW_HELD
         message = "Thanh toán thành công."
     if transaction:
         transaction.fraud_score = risk.score
         transaction.provider_transaction_id = paypal_order_id
+        transaction.paid_at = datetime.utcnow()
         transaction.transaction_status = TransactionStatus.FLAGGED if risk.is_fraud else TransactionStatus.SUCCESS
     db.commit()
 

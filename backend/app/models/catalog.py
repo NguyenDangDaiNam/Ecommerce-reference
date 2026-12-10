@@ -12,6 +12,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 
@@ -23,6 +24,7 @@ class Category(Base):
 
     category_id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), unique=True, nullable=False, index=True)
+    slug = Column(String(120), unique=True, nullable=True)
     description = Column(Text)
     parent_id = Column(Integer, ForeignKey("category.category_id"))
     is_active = Column(Boolean, default=True, nullable=False)
@@ -48,10 +50,13 @@ class Product(Base):
     seller_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
     category_id = Column(Integer, ForeignKey("category.category_id"), nullable=False, index=True)
     title = Column(String(255), nullable=False)
+    slug = Column(String(280), unique=True, nullable=True)
     description = Column(Text)
     price = Column(DECIMAL(18, 2), nullable=False, index=True)
     quantity = Column(Integer, nullable=False, default=0)
     view_count = Column(Integer, default=0)
+    avg_rating = Column(DECIMAL(3, 2), default=0, nullable=False)
+    review_count = Column(Integer, default=0, nullable=False)
     video_url = Column(String(500))
     status = Column(SmallInteger, default=0, nullable=False, index=True)  # see ProductStatus
     reject_reason = Column(String(500))
@@ -65,6 +70,7 @@ class Product(Base):
     condition_rating = Column(SmallInteger)  # 1-10
     warranty_months = Column(Integer, default=0)
     transfer_method = Column(SmallInteger, default=1, nullable=True)  # 1: shipping, 2: meetup
+    pickup_province = Column(String(100))
 
     seller = relationship("User", foreign_keys=[seller_id], back_populates="products")
     approved_by_user = relationship("User", foreign_keys=[approved_by], back_populates="approved_products")
@@ -73,6 +79,8 @@ class Product(Base):
     order_details = relationship("OrderDetail", back_populates="product")
     cart_items = relationship("ShoppingCartItem", back_populates="product", cascade="all, delete-orphan")
     reviews = relationship("Review", back_populates="product", cascade="all, delete-orphan")
+    reports = relationship("ProductReport", back_populates="product", cascade="all, delete-orphan")
+    questions = relationship("ProductQuestion", back_populates="product", cascade="all, delete-orphan")
 
     __table_args__ = (
         CheckConstraint("price >= 0", name="check_product_price"),
@@ -106,9 +114,10 @@ class Review(Base):
     __tablename__ = "review"
 
     review_id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("order.order_id"), nullable=True, index=True)
     product_id = Column(Integer, ForeignKey("product.product_id"), nullable=False, index=True)
     buyer_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
-    rating = Column(SmallInteger, nullable=False)  # 1-5, or 0 for a violation report
+    rating = Column(SmallInteger, nullable=False)  # 1-5
     title = Column(String(255))
     content = Column(Text)
     is_verified_purchase = Column(Boolean, default=False)
@@ -117,7 +126,59 @@ class Review(Base):
     updated_at = Column(DateTime, onupdate=datetime.utcnow)
     is_deleted = Column(Boolean, default=False, nullable=False)
 
+    order = relationship("Order")
     product = relationship("Product", back_populates="reviews")
     reviewer = relationship("User", back_populates="reviews")
 
-    __table_args__ = (CheckConstraint("rating BETWEEN 0 AND 5", name="check_review_rating"),)
+    __table_args__ = (CheckConstraint("rating BETWEEN 1 AND 5", name="check_review_rating"),)
+
+
+class ProductReport(Base):
+    __tablename__ = "product_report"
+
+    report_id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("product.product_id"), nullable=False, index=True)
+    reporter_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
+    reason = Column(String(255), nullable=False)
+    description = Column(Text)
+    evidence_url = Column(String(500))
+    status = Column(SmallInteger, default=0, nullable=False, index=True)  # see ReportStatus
+    handled_by = Column(Integer, ForeignKey("user.user_id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    resolved_at = Column(DateTime)
+
+    product = relationship("Product", back_populates="reports")
+    reporter = relationship("User", foreign_keys=[reporter_id])
+    handler = relationship("User", foreign_keys=[handled_by])
+
+
+class Wishlist(Base):
+    __tablename__ = "wishlist"
+
+    wishlist_id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("product.product_id"), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    user = relationship("User")
+    product = relationship("Product")
+
+    __table_args__ = (UniqueConstraint("user_id", "product_id", name="uq_wishlist_user_product"),)
+
+
+class ProductQuestion(Base):
+    __tablename__ = "product_question"
+
+    question_id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("product.product_id"), nullable=False, index=True)
+    asker_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
+    question_text = Column(Text, nullable=False)
+    answer_text = Column(Text)
+    answered_by = Column(Integer, ForeignKey("user.user_id"), nullable=True)
+    answered_at = Column(DateTime)
+    is_deleted = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    product = relationship("Product", back_populates="questions")
+    asker = relationship("User", foreign_keys=[asker_id])
+    answerer = relationship("User", foreign_keys=[answered_by])

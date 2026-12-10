@@ -4,6 +4,9 @@ CREATE TABLE transaction (
     user_id INT NOT NULL,
     payment_method_id INT NOT NULL,
     
+    -- Loại giao dịch: 0: Payment, 1: Escrow_Release, 2: Refund, 3: Commission
+    transaction_type SMALLINT NOT NULL DEFAULT 0 CHECK (transaction_type IN (0, 1, 2, 3)),
+
     -- Dữ liệu tài chính (Chuẩn PaySim: amount, oldbalanceOrg, newbalanceOrig)
     amount DECIMAL(18, 4) NOT NULL CHECK (amount >= 0),
     balance_before DECIMAL(18, 4) DEFAULT 0.0000, 
@@ -22,7 +25,10 @@ CREATE TABLE transaction (
     
     -- Identity & Tracking
     reference_number VARCHAR(100) UNIQUE,   -- Mã đơn hàng nội bộ (ví dụ: ORD-12345)
-    provider_transaction_id VARCHAR(100),    -- ID trả về từ PayPal (Capture ID)
+    provider_transaction_id VARCHAR(100),    -- ID trả về từ PayPal / VietQR
+    idempotency_key VARCHAR(100) UNIQUE,     -- Chống cộng/trừ tiền lặp khi webhook gọi lại
+    paid_at TIMESTAMP,
+    webhook_payload JSONB,
     address TEXT,
     
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -36,4 +42,5 @@ CREATE TABLE transaction (
 CREATE INDEX idx_transaction_order ON transaction(order_id);
 CREATE INDEX idx_transaction_user ON transaction(user_id);
 CREATE INDEX idx_transaction_status ON transaction(transaction_status);
+CREATE INDEX idx_transaction_type ON transaction(transaction_type);
 CREATE INDEX idx_transaction_fraud_score ON transaction(fraud_score);

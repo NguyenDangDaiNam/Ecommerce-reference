@@ -9,14 +9,15 @@
 -- places would double-count.
 -- ===========================================================================
 
--- Sellers cannot buy their own products.
+-- Sellers cannot buy their own products and an order cannot mix products from different sellers.
 CREATE OR REPLACE FUNCTION check_no_self_buying()
 RETURNS TRIGGER AS $$
 DECLARE
     order_buyer_id INT;
+    order_seller_id INT;
     product_seller_id INT;
 BEGIN
-    SELECT buyer_id INTO order_buyer_id
+    SELECT buyer_id, seller_id INTO order_buyer_id, order_seller_id
     FROM "order"
     WHERE order_id = NEW.order_id;
 
@@ -37,6 +38,11 @@ BEGIN
             'Attempted to buy own product (product_id: ' || NEW.product_id || ')'
         );
         RAISE EXCEPTION 'BUSINESS_RULE_VIOLATION: Sellers cannot buy their own products.';
+    END IF;
+
+    IF order_seller_id IS NOT NULL AND order_seller_id <> product_seller_id THEN
+        RAISE EXCEPTION 'BUSINESS_RULE_VIOLATION: Order % belongs to seller %, cannot add product from seller %.',
+            NEW.order_id, order_seller_id, product_seller_id;
     END IF;
 
     RETURN NEW;

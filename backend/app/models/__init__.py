@@ -1,21 +1,25 @@
 """SQLAlchemy models. The schema itself is owned by database/01_schema (SQL first)."""
 
 from app.models.cart import ShoppingCart, ShoppingCartItem
-from app.models.catalog import Category, Product, ProductImage, Review
-from app.models.order import ContactInfo, Order, OrderDetail, PaymentMethod, Transaction, Voucher
-from app.models.system import SystemFeedback, SystemLog, ViolationLog
+from app.models.catalog import Category, Product, ProductImage, ProductQuestion, ProductReport, Review, Wishlist
+from app.models.order import ContactInfo, Dispute, Order, OrderDetail, PaymentMethod, Transaction, Voucher
+from app.models.system import SearchLog, SystemFeedback, SystemLog, ViolationLog
 from app.models.user import Role, User, UserRole
 
 __all__ = [
     "Category",
     "ContactInfo",
+    "Dispute",
     "Order",
     "OrderDetail",
     "PaymentMethod",
     "Product",
     "ProductImage",
+    "ProductQuestion",
+    "ProductReport",
     "Review",
     "Role",
+    "SearchLog",
     "ShoppingCart",
     "ShoppingCartItem",
     "SystemFeedback",
@@ -25,4 +29,5 @@ __all__ = [
     "UserRole",
     "ViolationLog",
     "Voucher",
+    "Wishlist",
 ]

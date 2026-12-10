@@ -2,6 +2,7 @@
 CREATE TABLE category (
     category_id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE,
+    slug VARCHAR(120) UNIQUE,
     description TEXT,
     parent_id INTEGER REFERENCES category(category_id),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,

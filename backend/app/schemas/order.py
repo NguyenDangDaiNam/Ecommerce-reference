@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -47,16 +48,19 @@ class OrderItemCreate(BaseModel):
 
 
 class OrderBase(BaseModel):
-    contact_id: int
+    contact_id: int | None = None
     payment_method_id: int
     voucher_code: str | None = None
     shipping_fee: Decimal = Field(default=Decimal("0"), ge=0)
+    receiver_name: str | None = Field(default=None, max_length=100)
+    shipping_province: str | None = Field(default=None, max_length=100)
     shipping_address: str | None = None
     phone_number: str | None = None
     notes: str | None = None
 
 
 class OrderCreate(OrderBase):
+    contact_id: int
     order_items: list[OrderItemCreate]
 
     @field_validator("order_items")
@@ -85,18 +89,58 @@ class OrderDetailResponse(ORMModel):
 class OrderResponse(OrderBase, ORMModel):
     order_id: int
     buyer_id: int
+    seller_id: int
+    checkout_group_id: UUID | None = None
     order_date: datetime
     total_amount: Decimal
     discount_amount: Decimal
     final_amount: Decimal
+    platform_fee: Decimal = Decimal("0")
+    seller_payout: Decimal = Decimal("0")
     order_status: int
+    payment_status: int = 0
+    receiver_name: str | None = None
+    receiver_phone: str | None = None
+    shipping_province: str | None = None
     tracking_number: str | None = None
+    payment_expires_at: datetime | None = None
+    delivered_at: datetime | None = None
+    completed_at: datetime | None = None
     is_deleted: bool
 
 
 class OrderWithDetailsResponse(OrderResponse):
     order_details: list[OrderDetailResponse] = []
     buyer: UserResponse | None = None
+    related_order_ids: list[int] = []
+
+
+# ---------- Dispute ----------
+
+
+class DisputeCreate(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=255)
+    description: str | None = None
+    evidence_urls: list[str] = []
+
+
+class DisputeResolve(BaseModel):
+    status: int = Field(..., ge=1, le=2)  # 1: Refund_Approved, 2: Rejected_Release
+    resolution_note: str | None = None
+
+
+class DisputeResponse(ORMModel):
+    dispute_id: int
+    order_id: int
+    buyer_id: int
+    reason: str
+    description: str | None = None
+    evidence_urls: list[str] = []
+    status: int
+    resolved_by: int | None = None
+    resolution_note: str | None = None
+    created_at: datetime
+    resolved_at: datetime | None = None
 
 
 # ---------- Voucher ----------

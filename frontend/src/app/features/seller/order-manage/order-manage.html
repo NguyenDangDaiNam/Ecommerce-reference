@@ -135,8 +135,8 @@
                 <div class="card-body p-4">
                   <h6 class="fw-bold text-primary mb-3"><i class="bi bi-person-vcard me-2"></i> Thông tin giao hàng</h6>
                   <ul class="list-unstyled mb-0 text-dark">
-                    <li class="mb-2"><strong class="text-muted">Người nhận:</strong> <span class="fw-medium ms-1">{{ selectedOrder.buyer?.full_name || 'Khách hàng #' + selectedOrder.buyer_id }}</span></li>
-                    <li class="mb-2"><strong class="text-muted">Điện thoại:</strong> <span class="fw-medium ms-1">{{ selectedOrder.tracking_number || 'SĐT mặc định' }}</span></li>
+                    <li class="mb-2"><strong class="text-muted">Người nhận:</strong> <span class="fw-medium ms-1">{{ selectedOrder.receiver_name || selectedOrder.buyer?.full_name || 'Khách hàng #' + selectedOrder.buyer_id }}</span></li>
+                    <li class="mb-2"><strong class="text-muted">Điện thoại:</strong> <span class="fw-medium ms-1">{{ selectedOrder.receiver_phone || selectedOrder.tracking_number || 'SĐT mặc định' }}</span></li>
                     <li><strong class="text-muted d-block mb-1">Địa chỉ:</strong> <span class="fw-medium text-wrap">{{ selectedOrder.shipping_address || 'Địa chỉ mặc định' }}</span></li>
                   </ul>
                 </div>

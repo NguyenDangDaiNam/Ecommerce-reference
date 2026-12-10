@@ -1,9 +1,10 @@
 -- reviews.sql
 CREATE TABLE review (
     review_id SERIAL PRIMARY KEY,
+    order_id INT,
     product_id INT NOT NULL,
     buyer_id INT NOT NULL,
-    rating SMALLINT NOT NULL CHECK (rating BETWEEN 0 AND 5),
+    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
     title VARCHAR(255),
     content TEXT,
     is_verified_purchase BOOLEAN NOT NULL DEFAULT FALSE,
@@ -11,6 +12,7 @@ CREATE TABLE review (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP,
     is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (order_id) REFERENCES "order"(order_id),
     FOREIGN KEY (product_id) REFERENCES product(product_id),
     FOREIGN KEY (buyer_id) REFERENCES "user"(user_id)
 );
@@ -18,4 +20,8 @@ CREATE TABLE review (
 -- Indexes for performance
 CREATE INDEX idx_review_product ON review(product_id);
 CREATE INDEX idx_review_buyer ON review(buyer_id);
+CREATE INDEX idx_review_order ON review(order_id);
 CREATE INDEX idx_review_rating ON review(rating);
+CREATE UNIQUE INDEX uq_review_order_product_buyer
+    ON review(order_id, product_id, buyer_id)
+    WHERE order_id IS NOT NULL AND is_deleted = FALSE;

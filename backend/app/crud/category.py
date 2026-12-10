@@ -1,11 +1,17 @@
 from sqlalchemy.orm import Session
 
 from app.core.constants import ProductStatus
+from app.core.slug import generate_unique_slug
 from app.crud.base import CRUDBase
 from app.models import Category, Product
 
 
 class CRUDCategory(CRUDBase[Category]):
+    def create(self, db: Session, obj_in) -> Category:
+        data = obj_in if isinstance(obj_in, dict) else obj_in.model_dump(exclude_unset=True)
+        if not data.get("slug"):
+            data["slug"] = generate_unique_slug(db, Category, data["name"], max_len=110)
+        return super().create(db, data)
     def get_by_id(self, db: Session, category_id: int, include_deleted: bool = False) -> Category | None:
         query = db.query(Category).filter(Category.category_id == category_id)
         if not include_deleted:

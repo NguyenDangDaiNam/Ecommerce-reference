@@ -135,7 +135,7 @@ def delete_contact(contact_id: int, current_user: User = Depends(get_current_use
 
 @router.get("/seller/dashboard-stats")
 def get_seller_stats(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    seller_orders = db.query(Order).join(OrderDetail).join(Product).filter(Product.seller_id == current_user.user_id)
+    seller_orders = db.query(Order).filter(Order.seller_id == current_user.user_id, Order.is_deleted == False)
 
     total_products = (
         db.query(func.count(Product.product_id))
@@ -144,14 +144,19 @@ def get_seller_stats(current_user: User = Depends(get_current_user), db: Session
     )
     new_orders = seller_orders.filter(Order.order_status == OrderStatus.PENDING).count()
     revenue = (
-        db.query(func.sum(Order.final_amount))
-        .join(OrderDetail)
-        .join(Product)
-        .filter(Product.seller_id == current_user.user_id, Order.order_status == OrderStatus.DELIVERED)
+        db.query(func.sum(Order.seller_payout))
+        .filter(
+            Order.seller_id == current_user.user_id,
+            Order.order_status.in_((OrderStatus.DELIVERED, OrderStatus.COMPLETED)),
+            Order.is_deleted == False,
+        )
         .scalar()
     )
     avg_rating = (
-        db.query(func.avg(Review.rating)).join(Product).filter(Product.seller_id == current_user.user_id).scalar()
+        db.query(func.avg(Review.rating))
+        .join(Product)
+        .filter(Product.seller_id == current_user.user_id, Review.is_deleted == False)
+        .scalar()
     )
     return {
         "totalProducts": total_products,

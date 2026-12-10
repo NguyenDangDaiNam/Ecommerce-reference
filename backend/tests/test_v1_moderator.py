@@ -26,10 +26,23 @@ def test_cannot_lock_staff_account(client, mod_headers):
     assert response.status_code == 400
 
 
-def test_reported_reviews_listing(client, mod_headers):
-    response = client.get("/api/v1/moderator/reviews/violations", headers=mod_headers)
-    assert response.status_code == 200
-    assert all(review["rating"] == 0 for review in response.json())
+def test_product_report_workflow(client, mod_headers, login):
+    buyer = login("user6@gmail.com")
+    created = client.post(
+        "/api/v1/products/6/reports",
+        json={"reason": "Mô tả sai sự thật", "description": "Ảnh không khớp thực tế"},
+        headers=buyer,
+    )
+    assert created.status_code == 201
+    report_id = created.json()["report_id"]
+
+    reports = client.get("/api/v1/moderator/reports?status_filter=0", headers=mod_headers)
+    assert reports.status_code == 200
+    assert any(r["report_id"] == report_id for r in reports.json())
+
+    handled = client.post(f"/api/v1/moderator/reports/{report_id}/handle?dismiss=true", headers=mod_headers)
+    assert handled.status_code == 200
+    assert handled.json()["status"] == 2
 
 
 def test_moderator_routes_require_role(client, login):

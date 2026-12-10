@@ -64,3 +64,13 @@ class SystemFeedback(Base):
         Index("idx_system_feedback_status", "status"),
         Index("idx_system_feedback_created_at", "created_at"),
     )
+
+
+class SearchLog(Base):
+    __tablename__ = "search_log"
+
+    search_log_id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user.user_id"), nullable=True)
+    query_text = Column(String(255), nullable=False)
+    result_count = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

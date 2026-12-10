@@ -14,7 +14,8 @@ def contact_id(client, buyer):
     return contacts[0]["contact_id"]
 
 
-def test_create_cod_order(client, buyer, contact_id):
+def test_create_cod_order_deducts_stock_and_snapshots_receiver(client, buyer, contact_id):
+    stock_before = client.get("/api/v1/products/2").json()["quantity"]
     payload = {
         "contact_id": contact_id,
         "payment_method_id": 1,  # COD
@@ -27,8 +28,37 @@ def test_create_cod_order(client, buyer, contact_id):
     assert response.status_code == 201
     order = response.json()
     assert order["order_status"] == 0
+    assert order["seller_id"] == 3
+    assert order["receiver_name"]
+    assert order["receiver_phone"]
+    assert order["tracking_number"] is None
     assert float(order["final_amount"]) == float(order["total_amount"]) + 30000
+    assert float(order["platform_fee"]) > 0
+    assert float(order["seller_payout"]) < float(order["total_amount"])
     assert len(order["order_details"]) == 1
+    assert client.get("/api/v1/products/2").json()["quantity"] == stock_before - 1
+
+
+def test_multi_seller_checkout_splits_orders(client, buyer, contact_id):
+    """Product 1 (seller 3) + Product 6 (seller 4) must split into 2 orders sharing checkout_group_id."""
+    payload = {
+        "contact_id": contact_id,
+        "payment_method_id": 1,
+        "order_items": [
+            {"product_id": 1, "quantity": 1},
+            {"product_id": 6, "quantity": 1},
+        ],
+        "shipping_fee": 30000,
+    }
+    response = client.post("/api/v1/orders", json=payload, headers=buyer)
+    assert response.status_code == 201
+    order = response.json()
+    assert len(order["related_order_ids"]) == 2
+    group_res = client.get(f"/api/v1/orders/group/{order['checkout_group_id']}", headers=buyer)
+    assert group_res.status_code == 200
+    grouped = group_res.json()
+    assert len(grouped) == 2
+    assert {o["seller_id"] for o in grouped} == {3, 4}
 
 
 def test_order_requires_own_address(client, buyer):
