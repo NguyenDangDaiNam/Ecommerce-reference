@@ -1,10 +1,11 @@
 import { Component, OnInit, inject, ChangeDetectorRef, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { CartService, CartItem } from '../../../core/services/cart.service';
 import { ContactService, ContactInfo } from '../../../shared/services/contact.service';
 import { OrderService, PaymentMethod, OrderCreate } from '../../../shared/services/order.service';
+import { ProductService } from '../../../shared/services/product.service';
 import { UIService } from '../../../core/services/ui.service';
 import { environment } from '../../../../environments/environment';
 import { extractErrorMessage } from '../../../core/utils/api-error';
@@ -23,18 +24,22 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   private cartService = inject(CartService);
   private contactService = inject(ContactService);
   private orderService = inject(OrderService);
+  private productService = inject(ProductService);
   private uiService = inject(UIService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private cdr = inject(ChangeDetectorRef);
 
   // Data
   cartItems: CartItem[] = [];
+  isBuyNowMode = false;
   addresses: ContactInfo[] = [];
   paymentMethods: PaymentMethod[] = [];
   imageBaseUrl = environment.imageBaseUrl;
 
   // Form State
   selectedAddressId: number | null = null;
+  selectedProvince: string | null = null;
   selectedPaymentMethodId: number | null = null;
   // Ids from the payment_method seed table (database/03_seeds/payment_method/seed.sql).
   readonly PAYMENT = { COD: 1, PAYPAL: 4 } as const;
@@ -50,7 +55,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   isLoading = true;
   isSubmitting = false;
   isEditingContact = false;
-  shippingFee = 30000;
+  shippingFee = 0;
+  shippingParcels: any[] = [];
+  isEstimatingShipping = false;
 
   // --- THÊM STATE CHO VOUCHER ---
   voucherInput: string = '';
@@ -75,15 +82,37 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   loadData(): void {
     this.isLoading = true;
 
-    // 1. Giỏ hàng
-    this.subscriptions.add(
-      this.cartService.cartItems$.subscribe(items => {
-        this.cartItems = items;
-        if (items.length === 0 && !this.isLoading) {
-          this.router.navigate(['/cart']);
-        }
-      })
-    );
+    // 1. Giỏ hàng hoặc Chế độ Mua ngay (?buyNow=productId&qty=N)
+    const buyNowId = Number(this.route.snapshot.queryParamMap.get('buyNow'));
+    const buyNowQty = Math.max(1, Number(this.route.snapshot.queryParamMap.get('qty') || 1));
+
+    if (buyNowId > 0) {
+      this.isBuyNowMode = true;
+      this.subscriptions.add(
+        this.productService.getProduct(buyNowId).subscribe({
+          next: (product) => {
+            const safeQty = Math.min(buyNowQty, Math.max(1, product.quantity));
+            this.cartItems = [{ product, quantity: safeQty }];
+            this.refreshShippingEstimate();
+            this.cdr.detectChanges();
+          },
+          error: () => {
+            this.uiService.showError('Không tìm thấy sản phẩm để mua ngay.');
+            this.router.navigate(['/shop']);
+          }
+        })
+      );
+    } else {
+      this.subscriptions.add(
+        this.cartService.cartItems$.subscribe(items => {
+          this.cartItems = items;
+          this.refreshShippingEstimate();
+          if (items.length === 0 && !this.isLoading) {
+            this.router.navigate(['/customer/cart']);
+          }
+        })
+      );
+    }
 
     // 2. Địa chỉ
     this.subscriptions.add(
@@ -93,8 +122,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           const defaultAddr = data.find(a => a.is_default) || data[0];
           if (defaultAddr) {
             this.selectedAddressId = defaultAddr.contact_id || null;
+            this.selectedProvince = defaultAddr.province || null;
             this.customAddress = defaultAddr.address;
             this.customPhone = defaultAddr.phone_number;
+            this.refreshShippingEstimate();
           }
         },
         error: () => this.uiService.showError('Không thể tải địa chỉ')
@@ -211,7 +242,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           next: (res) => {
             this.isLoading = false;
             this.uiService.showSuccess("Thanh toán thành công!", "Hoàn tất");
-            this.cartService.clearCart(); // Xóa sạch local cart
+            if (!this.isBuyNowMode) {
+              this.cartService.clearCart();
+            }
             this.router.navigate(['/customer/my-orders']);
           },
           error: (err) => {
@@ -270,7 +303,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     this.orderService.createOrder(this.prepareOrderData()).subscribe({
       next: () => {
         this.uiService.showSuccess('Đặt hàng thành công!');
-        this.cartService.clearCart();
+        if (!this.isBuyNowMode) {
+          this.cartService.clearCart();
+        }
         this.router.navigate(['/customer/my-orders']);
       },
       error: (err) => {
@@ -328,6 +363,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         quantity: item.quantity
       })),
       shipping_fee: this.shippingFee,
+      shipping_province: this.selectedProvince,
       shipping_address: this.customAddress,
       phone_number: this.customPhone,
       notes: this.orderNotes,
@@ -335,14 +371,44 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     };
   }
 
+  refreshShippingEstimate(): void {
+    if (!this.cartItems.length) {
+      this.shippingFee = 0;
+      this.shippingParcels = [];
+      return;
+    }
+    this.isEstimatingShipping = true;
+    this.orderService.estimateShipping({
+      contact_id: this.selectedAddressId,
+      shipping_province: this.selectedProvince,
+      order_items: this.cartItems.map(item => ({
+        product_id: item.product.product_id,
+        quantity: item.quantity
+      }))
+    }).subscribe({
+      next: (res) => {
+        this.shippingFee = Number(res.total_shipping_fee || 0);
+        this.shippingParcels = res.parcels || [];
+        this.isEstimatingShipping = false;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.isEstimatingShipping = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
   selectAddress(addr: ContactInfo): void {
     this.selectedAddressId = addr.contact_id || null;
+    this.selectedProvince = addr.province || null;
     this.customAddress = addr.address;
     this.customPhone = addr.phone_number;
+    this.refreshShippingEstimate();
   }
 
   getSubtotal(): number {
-    return this.cartService.getTotalPrice();
+    return this.cartItems.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0);
   }
 
   getTotal(): number {

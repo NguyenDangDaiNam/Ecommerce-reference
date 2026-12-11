@@ -1,33 +1,44 @@
-<div class="container mt-4">
+<div class="container mt-4 mb-5">
   <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold"><i class="bi bi-box-seam me-2"></i>Lịch sử mua hàng</h2>
-    <span class="badge bg-secondary">Tổng số: {{ orders().length }} đơn hàng</span>
+    <h2 class="fw-bold mb-0"><i class="bi bi-box-seam me-2"></i>Lịch sử mua hàng</h2>
+    <span class="badge bg-secondary fs-6">Tổng số: {{ orders().length }} đơn hàng</span>
   </div>
 
   <div class="order-list">
-    <div *ngFor="let order of paginatedOrders()" class="card mb-3 shadow-sm border-0 overflow-hidden">
-      <div class="card-header bg-light d-flex justify-content-between align-items-center py-3">
-        <div>
-          <span class="fw-bold text-primary">Hóa đơn #{{ order.order_id }}</span>
-          <small class="text-muted ms-3">Ngày đặt: {{ order.order_date | date:'dd/MM/yyyy' }}</small>
+    <div *ngFor="let order of paginatedOrders()" class="card mb-3 shadow-sm border-0 overflow-hidden rounded-4">
+      <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2 py-3 px-4">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <span class="fw-bold text-primary">Đơn #{{ order.order_id }}</span>
+          <small class="text-muted"><i class="bi bi-clock me-1"></i>{{ order.order_date | date:'dd/MM/yyyy HH:mm' }}</small>
+          <span class="badge border" [ngClass]="getPaymentStatusInfo(order.payment_status).class">
+            {{ getPaymentStatusInfo(order.payment_status).label }}
+          </span>
         </div>
         <span [class]="getStatusInfo(order.order_status).class + ' badge p-2'">
           {{ getStatusInfo(order.order_status).label }}
         </span>
       </div>
-      
-      <div class="card-body">
-        <div class="row align-items-center">
-          <div class="col-md-8">
-            <p class="mb-1"><i class="bi bi-geo-alt me-2"></i>Địa chỉ: {{ order.shipping_address }}</p>
-            <p class="mb-0 fw-bold text-danger">Tổng tiền: {{ order.final_amount | currency:'VND':'symbol':'1.0-0' }}</p>
+
+      <div class="card-body px-4">
+        <div class="row align-items-center g-3">
+          <div class="col-md-7">
+            <p class="mb-1 small"><i class="bi bi-person me-2 text-muted"></i><strong>{{ order.receiver_name || 'Người nhận' }}</strong> — {{ order.receiver_phone || 'Chưa có SĐT' }}</p>
+            <p class="mb-1 small text-muted"><i class="bi bi-geo-alt me-2"></i>{{ order.shipping_address }}<span *ngIf="order.shipping_province"> ({{ order.shipping_province }})</span></p>
+            <p *ngIf="order.tracking_number" class="mb-1 small text-primary"><i class="bi bi-upc-scan me-2"></i>Mã vận đơn: <strong>{{ order.tracking_number }}</strong></p>
+            <p class="mb-0 fw-bold text-danger fs-5 mt-2">Tổng thanh toán: {{ order.final_amount | currency:'VND':'symbol':'1.0-0' }}</p>
           </div>
-          <div class="col-md-4 text-end">
-            <button class="btn btn-outline-primary btn-sm me-2" (click)="viewDetail(order.order_id)">
-              Chi tiết
+          <div class="col-md-5 text-md-end d-flex flex-wrap justify-content-md-end gap-2">
+            <button class="btn btn-outline-primary btn-sm px-3" (click)="viewDetail(order.order_id)">
+              <i class="bi bi-receipt me-1"></i>Xem hóa đơn
             </button>
-            <button *ngIf="order.order_status === 0" class="btn btn-danger btn-sm" (click)="cancelOrder(order.order_id)">
-              Hủy đơn
+            <button *ngIf="order.order_status === 0" class="btn btn-outline-danger btn-sm px-3" (click)="cancelOrder(order.order_id)">
+              <i class="bi bi-x-circle me-1"></i>Hủy đơn
+            </button>
+            <button *ngIf="order.order_status === 3" class="btn btn-success btn-sm px-3 fw-semibold" (click)="confirmReceived(order.order_id)">
+              <i class="bi bi-check-circle me-1"></i>Đã nhận hàng
+            </button>
+            <button *ngIf="order.order_status === 2 || order.order_status === 3" class="btn btn-outline-warning text-dark btn-sm px-3" (click)="openDisputeModal(order.order_id)">
+              <i class="bi bi-exclamation-triangle me-1"></i>Khiếu nại
             </button>
           </div>
         </div>
@@ -40,7 +51,7 @@
       <li class="page-item" [class.disabled]="currentPage() === 1">
         <a class="page-link" (click)="setPage(currentPage() - 1)" style="cursor: pointer;">Trước</a>
       </li>
-      <li *ngFor="let p of [].constructor(totalPages()); let i = index" 
+      <li *ngFor="let p of [].constructor(totalPages()); let i = index"
           class="page-item" [class.active]="currentPage() === i + 1">
         <a class="page-link" (click)="setPage(i + 1)" style="cursor: pointer;">{{ i + 1 }}</a>
       </li>
@@ -52,41 +63,198 @@
 
   <div *ngIf="orders().length === 0" class="text-center py-5">
     <i class="bi bi-cart-x fs-1 text-muted"></i>
-    <p class="mt-3">Ông chưa mua gì cả. Qua <a routerLink="/shop">Cửa hàng</a> ủng hộ đi ný!</p>
+    <p class="mt-3">Bạn chưa có đơn hàng nào. Hãy ghé <a routerLink="/shop">Cửa hàng</a> để khám phá sản phẩm nhé!</p>
   </div>
 </div>
 
+<!-- Invoice / Order Detail Modal -->
 <div class="modal fade" [class.show]="showDetailModal()" [style.display]="showDetailModal() ? 'block' : 'none'" tabindex="-1">
-  <div class="modal-dialog modal-lg modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-header bg-warning">
-        <h5 class="modal-title fw-bold">Chi tiết đơn hàng #{{ selectedOrder()?.order_id }}</h5>
-        <button type="button" class="btn-close" (click)="showDetailModal.set(false)"></button>
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+      <div class="modal-header bg-warning bg-opacity-25 border-bottom py-3 px-4">
+        <div>
+          <h5 class="modal-title fw-bold mb-0">
+            <i class="bi bi-receipt-cutoff me-2 text-primary"></i>Hóa đơn điện tử #ORD-{{ selectedOrder()?.order_id }}
+          </h5>
+          <small class="text-muted">Đặt lúc {{ selectedOrder()?.order_date | date:'dd/MM/yyyy HH:mm' }}</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-sm btn-outline-dark d-print-none" (click)="printInvoice()">
+            <i class="bi bi-printer me-1"></i>In hóa đơn
+          </button>
+          <button type="button" class="btn-close d-print-none" (click)="showDetailModal.set(false)"></button>
+        </div>
       </div>
-      <div class="modal-body p-4" *ngIf="selectedOrder()">
-        <table class="table table-hover">
+
+      <div class="modal-body p-4" *ngIf="selectedOrder() as ord">
+        <!-- Status & Escrow Bar -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 p-3 rounded-3 bg-light border">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span [class]="getStatusInfo(ord.order_status).class + ' badge px-3 py-2'">
+              {{ getStatusInfo(ord.order_status).label }}
+            </span>
+            <span class="badge border px-3 py-2" [ngClass]="getPaymentStatusInfo(ord.payment_status).class">
+              <i class="bi bi-shield-check me-1"></i>{{ getPaymentStatusInfo(ord.payment_status).label }}
+            </span>
+          </div>
+          <small *ngIf="ord.tracking_number" class="text-primary fw-bold">
+            <i class="bi bi-upc-scan me-1"></i>Mã vận đơn: {{ ord.tracking_number }}
+          </small>
+        </div>
+
+        <!-- Timeline -->
+        <div *ngIf="ord.order_status !== 4 && ord.order_status !== 6 && ord.order_status !== 7" class="d-flex justify-content-between align-items-center mb-4 px-2">
+          <div *ngFor="let step of timelineSteps" class="text-center flex-fill">
+            <div class="mx-auto rounded-circle d-flex align-items-center justify-content-center mb-1"
+                 style="width: 36px; height: 36px;"
+                 [ngClass]="isStepDone(ord.order_status, step.status) ? 'bg-success text-white' : 'bg-light text-muted border'">
+              <i class="bi" [ngClass]="step.icon"></i>
+            </div>
+            <div class="small" [ngClass]="isStepDone(ord.order_status, step.status) ? 'fw-bold text-dark' : 'text-muted'">{{ step.label }}</div>
+          </div>
+        </div>
+
+        <!-- 2-Column Info -->
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <div class="p-3 border rounded-3 h-100 bg-white">
+              <h6 class="fw-bold text-primary small text-uppercase mb-2"><i class="bi bi-geo-alt-fill me-1"></i>Thông tin người nhận</h6>
+              <div class="fw-bold">{{ ord.receiver_name || ord.buyer?.full_name }}</div>
+              <div class="small text-muted">{{ ord.receiver_phone }}</div>
+              <div class="small mt-1">{{ ord.shipping_address }}<span *ngIf="ord.shipping_province">, {{ ord.shipping_province }}</span></div>
+              <div *ngIf="ord.notes" class="small text-muted fst-italic mt-1">Ghi chú: "{{ ord.notes }}"</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="p-3 border rounded-3 h-100 bg-white">
+              <h6 class="fw-bold text-primary small text-uppercase mb-2"><i class="bi bi-shop me-1"></i>Người bán &amp; Thanh toán</h6>
+              <div class="small mb-1"><strong>Người bán:</strong> {{ ord.seller?.full_name || 'Người bán #' + ord.seller_id }}</div>
+              <div class="small mb-1"><strong>Phương thức:</strong> {{ ord.payment_method?.method_name || 'COD' }}</div>
+              <div *ngIf="ord.transactions?.length" class="small mb-1">
+                <strong>Mã giao dịch:</strong> <code>{{ ord.transactions[0].reference_number }}</code>
+              </div>
+              <div *ngIf="ord.delivered_at" class="small text-muted">Giao lúc: {{ ord.delivered_at | date:'dd/MM/yyyy HH:mm' }}</div>
+              <div *ngIf="ord.completed_at" class="small text-success">Hoàn tất lúc: {{ ord.completed_at | date:'dd/MM/yyyy HH:mm' }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dispute Alert if any -->
+        <div *ngIf="ord.disputes?.length" class="alert alert-danger rounded-3 mb-4">
+          <div class="fw-bold mb-1"><i class="bi bi-exclamation-octagon-fill me-1"></i>Thông tin Khiếu nại</div>
+          <div class="small"><strong>Lý do:</strong> {{ ord.disputes[0].reason }}</div>
+          <div *ngIf="ord.disputes[0].description" class="small">{{ ord.disputes[0].description }}</div>
+          <div *ngIf="ord.disputes[0].resolution_note" class="small mt-1"><strong>Kết quả xử lý:</strong> {{ ord.disputes[0].resolution_note }}</div>
+        </div>
+
+        <!-- Product Table -->
+        <table class="table table-hover align-middle border">
           <thead class="table-light">
             <tr>
               <th>Sản phẩm</th>
               <th class="text-center">Đơn giá</th>
-              <th class="text-center">Số lượng</th>
+              <th class="text-center">SL</th>
               <th class="text-end">Thành tiền</th>
+              <th *ngIf="ord.order_status === 3 || ord.order_status === 5" class="text-end d-print-none">Đánh giá</th>
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let item of selectedOrder().order_details">
-              <td>{{ item.product.title }}</td>
-              <td class="text-center">{{ item.price_at_purchase | currency:'VND':'':'1.0-0' }}</td>
+            <tr *ngFor="let item of ord.order_details">
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <img [src]="getProductThumb(item)" class="rounded border" style="width: 44px; height: 44px; object-fit: cover;">
+                  <div>
+                    <a [routerLink]="['/shop/product', item.product_id]" (click)="showDetailModal.set(false)" class="fw-semibold text-decoration-none text-dark">
+                      {{ item.product?.title || 'Sản phẩm #' + item.product_id }}
+                    </a>
+                    <div *ngIf="item.product?.condition_rating" class="small text-muted">Độ mới: {{ item.product.condition_rating }}/10</div>
+                  </div>
+                </div>
+              </td>
+              <td class="text-center">{{ item.price_at_purchase | number:'1.0-0' }} đ</td>
               <td class="text-center">{{ item.quantity }}</td>
-              <td class="text-end fw-bold">{{ item.subtotal | currency:'VND':'':'1.0-0' }}</td>
+              <td class="text-end fw-bold">{{ item.subtotal | number:'1.0-0' }} đ</td>
+              <td *ngIf="ord.order_status === 3 || ord.order_status === 5" class="text-end d-print-none">
+                <a [routerLink]="['/shop/product', item.product_id]" (click)="showDetailModal.set(false)" class="btn btn-sm btn-outline-warning text-dark">
+                  <i class="bi bi-star me-1"></i>Đánh giá
+                </a>
+              </td>
             </tr>
           </tbody>
         </table>
-        <div class="text-end mt-3">
-          <h5>Tổng cộng: <span class="text-danger fw-bold">{{ selectedOrder().final_amount | currency:'VND':'symbol':'1.0-0' }}</span></h5>
+
+        <!-- Financial Breakdown -->
+        <div class="row justify-content-end mt-3">
+          <div class="col-md-6">
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Tạm tính tiền hàng:</span>
+              <span>{{ ord.total_amount | number:'1.0-0' }} đ</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Phí vận chuyển:</span>
+              <span>{{ ord.shipping_fee | number:'1.0-0' }} đ</span>
+            </div>
+            <div *ngIf="ord.discount_amount > 0" class="d-flex justify-content-between small text-success mb-1">
+              <span>Giảm giá Voucher:</span>
+              <span>- {{ ord.discount_amount | number:'1.0-0' }} đ</span>
+            </div>
+            <hr class="my-2">
+            <div class="d-flex justify-content-between fw-bold fs-5">
+              <span>Tổng thanh toán:</span>
+              <span class="text-danger">{{ ord.final_amount | currency:'VND':'symbol':'1.0-0' }}</span>
+            </div>
+          </div>
         </div>
+      </div>
+
+      <div class="modal-footer bg-light d-print-none justify-content-between" *ngIf="selectedOrder() as ord">
+        <div class="d-flex gap-2">
+          <button *ngIf="ord.order_status === 3" class="btn btn-success fw-semibold" (click)="confirmReceived(ord.order_id)">
+            <i class="bi bi-check-circle me-1"></i>Đã nhận được hàng
+          </button>
+          <button *ngIf="ord.order_status === 2 || ord.order_status === 3" class="btn btn-outline-danger" (click)="openDisputeModal(ord.order_id)">
+            <i class="bi bi-exclamation-triangle me-1"></i>Khiếu nại / Hoàn tiền
+          </button>
+        </div>
+        <button type="button" class="btn btn-secondary" (click)="showDetailModal.set(false)">Đóng</button>
       </div>
     </div>
   </div>
 </div>
 <div class="modal-backdrop fade show" *ngIf="showDetailModal()"></div>
+
+<!-- Dispute Modal -->
+<div class="modal fade" [class.show]="showDisputeModal()" [style.display]="showDisputeModal() ? 'block' : 'none'" tabindex="-1" style="z-index: 1060;">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-octagon me-2"></i>Gửi khiếu nại đơn #{{ disputeOrderId() }}</h5>
+        <button type="button" class="btn-close btn-close-white" (click)="closeDisputeModal()"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="small text-muted">Tiền đơn hàng sẽ tiếp tục được OldShop tạm giữ cho đến khi kiểm duyệt viên xem xét và phân xử.</p>
+        <div class="mb-3">
+          <label for="dispute-reason" class="form-label fw-bold small">Lý do khiếu nại</label>
+          <select id="dispute-reason" class="form-select" [(ngModel)]="disputeReason">
+            <option value="">Chọn lý do...</option>
+            <option value="Hàng không đúng mô tả / hình ảnh">Hàng không đúng mô tả / hình ảnh</option>
+            <option value="Hàng bị hư hỏng / lỗi kỹ thuật">Hàng bị hư hỏng / lỗi kỹ thuật</option>
+            <option value="Thiếu sản phẩm / phụ kiện">Thiếu sản phẩm / phụ kiện</option>
+            <option value="Chưa nhận được hàng">Chưa nhận được hàng</option>
+          </select>
+        </div>
+        <div>
+          <label for="dispute-desc" class="form-label fw-bold small">Mô tả chi tiết</label>
+          <textarea id="dispute-desc" class="form-control" rows="3" placeholder="Mô tả tình trạng hàng nhận được..." [(ngModel)]="disputeDescription"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-light" (click)="closeDisputeModal()">Hủy</button>
+        <button class="btn btn-danger fw-bold" [disabled]="!disputeReason || isSubmittingDispute()" (click)="submitDispute()">
+          <span *ngIf="isSubmittingDispute()" class="spinner-border spinner-border-sm me-1"></span>Gửi khiếu nại
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showDisputeModal()" style="z-index: 1055;"></div>

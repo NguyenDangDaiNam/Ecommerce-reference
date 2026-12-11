@@ -228,15 +228,30 @@ export class ShopComponent implements OnInit {
 
   addToCart(product: Product) {
     if (!this.authService.isLoggedIn()) {
-      const modalElement = document.getElementById('loginModal');
-      if (modalElement) {
-        const modal = (window as any).bootstrap.Modal.getOrCreateInstance(modalElement);
-        modal.show();
-      }
+      this.openLoginModal();
       return;
     }
     setTimeout(() => {
       this.cartService.addToCart(product);
     });
+  }
+
+  buyNow(product: Product) {
+    if (!this.authService.isLoggedIn()) {
+      this.openLoginModal();
+      return;
+    }
+    if (product.quantity <= 0 || this.isOwnProduct(product)) return;
+    this.router.navigate(['/customer/checkout'], {
+      queryParams: { buyNow: product.product_id, qty: 1 }
+    });
+  }
+
+  private openLoginModal() {
+    const modalElement = document.getElementById('loginModal');
+    if (modalElement) {
+      const modal = (window as any).bootstrap.Modal.getOrCreateInstance(modalElement);
+      modal.show();
+    }
   }
 }

@@ -119,12 +119,21 @@
                 <a *ngIf="isOwnProduct(product)" routerLink="/seller/product-manage" class="btn btn-outline-warning text-dark fw-semibold w-100">
                   <i class="bi bi-pencil-square me-1"></i> Quản lý tin đăng
                 </a>
-                <button *ngIf="!isOwnProduct(product)" class="btn btn-success w-100"
-                        [disabled]="product.quantity === 0"
-                        (click)="addToCart(product)">
-                  <i class="bi bi-cart-plus"></i>
-                  {{ product.quantity > 0 ? 'Thêm vào giỏ' : 'Hết hàng' }}
-                </button>
+                <div *ngIf="!isOwnProduct(product)" class="d-flex gap-2">
+                  <button class="btn btn-warning text-dark fw-bold flex-grow-1"
+                          [disabled]="product.quantity === 0"
+                          (click)="buyNow(product)">
+                    <i class="bi bi-lightning-charge-fill me-1"></i>
+                    {{ product.quantity > 0 ? 'Mua ngay' : 'Hết hàng' }}
+                  </button>
+                  <button class="btn btn-outline-success px-3"
+                          [disabled]="product.quantity === 0"
+                          (click)="addToCart(product)"
+                          title="Thêm vào giỏ hàng"
+                          aria-label="Thêm vào giỏ hàng">
+                    <i class="bi bi-cart-plus-fill fs-5"></i>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

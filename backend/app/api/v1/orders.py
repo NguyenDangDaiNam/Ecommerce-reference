@@ -20,6 +20,8 @@ from app.schemas import (
     OrderUpdate,
     OrderWithDetailsResponse,
     PaymentMethodResponse,
+    ShippingEstimateRequest,
+    ShippingEstimateResponse,
     VoucherCheckResponse,
 )
 from app.services import paypal
@@ -110,6 +112,26 @@ def check_voucher(
         discount_value=float(voucher.discount_value),
         calculated_discount=float(calculate_discount(voucher, amount)),
         description=voucher.description,
+    )
+
+
+@router.post("/estimate-shipping", response_model=ShippingEstimateResponse)
+def estimate_shipping(
+    payload: ShippingEstimateRequest,
+    current_user: User = Depends(customer),
+    db: Session = Depends(get_db),
+):
+    """Calculate per-seller shipping fee server-side based on province, weight, and O2O mode."""
+    province = payload.shipping_province
+    if not province and payload.contact_id:
+        contact = _get_own_contact(db, payload.contact_id, current_user)
+        province = contact.province
+    if not payload.order_items:
+        return ShippingEstimateResponse(total_shipping_fee=Decimal("0"), parcels=[])
+    return crud_order.estimate_shipping(
+        db,
+        [item.model_dump() for item in payload.order_items],
+        shipping_province=province,
     )
 
 
@@ -269,8 +291,13 @@ async def create_paypal_order(
 ):
     _validate_items(db, order_in, current_user)
 
+    contact = _get_own_contact(db, order_in.contact_id, current_user)
+    shipping_province = order_in.shipping_province or contact.province
+
     # Risk is assessed before anything else so a blocked buyer learns nothing about the rest of the payload.
-    estimate = crud_order.estimate_total(db, [i.model_dump() for i in order_in.order_items], order_in.shipping_fee)
+    estimate = crud_order.estimate_total(
+        db, [i.model_dump() for i in order_in.order_items], shipping_province=shipping_province
+    )
     risk = score_transaction(estimate, current_user.balance)
     if risk.is_fraud:
         logger.warning("Checkout blocked by fraud check", extra={"user_id": current_user.user_id, "score": risk.score})
@@ -280,8 +307,6 @@ async def create_paypal_order(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={"message": "Phát hiện hành vi bất thường. Vui lòng xác thực lại sau 60 giây.", "retry_after": 60},
         )
-
-    contact = _get_own_contact(db, order_in.contact_id, current_user)
 
     # A voucher changes the amount, so only voucher-less retries may reuse a recent pending order.
     order = None

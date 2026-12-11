@@ -20,7 +20,7 @@ def test_create_cod_order_deducts_stock_and_snapshots_receiver(client, buyer, co
         "contact_id": contact_id,
         "payment_method_id": 1,  # COD
         "order_items": [{"product_id": 2, "quantity": 1}],
-        "shipping_fee": 30000,
+        "shipping_fee": 0,  # server must ignore client-supplied 0 and compute real shipping
         "notes": "Kiểm tra hàng trước khi nhận",
     }
     response = client.post("/api/v1/orders", json=payload, headers=buyer)
@@ -32,11 +32,33 @@ def test_create_cod_order_deducts_stock_and_snapshots_receiver(client, buyer, co
     assert order["receiver_name"]
     assert order["receiver_phone"]
     assert order["tracking_number"] is None
-    assert float(order["final_amount"]) == float(order["total_amount"]) + 30000
+    # Product 2: 228g, TP.HCM -> TP.HCM => 20,000 VND
+    assert float(order["shipping_fee"]) == 20000
+    assert float(order["final_amount"]) == float(order["total_amount"]) + 20000
     assert float(order["platform_fee"]) > 0
     assert float(order["seller_payout"]) < float(order["total_amount"])
     assert len(order["order_details"]) == 1
     assert client.get("/api/v1/products/2").json()["quantity"] == stock_before - 1
+
+
+def test_estimate_shipping_handles_o2o_and_weight(client, buyer, contact_id):
+    # Product 3: transfer_method=2 (O2O) => 0 VND
+    o2o = client.post(
+        "/api/v1/orders/estimate-shipping",
+        json={"contact_id": contact_id, "order_items": [{"product_id": 3, "quantity": 1}]},
+        headers=buyer,
+    )
+    assert o2o.status_code == 200
+    assert float(o2o.json()["total_shipping_fee"]) == 0
+
+    # Product 1: 2200g, TP.HCM -> Hà Nội (inter-province 35k + ceil(1200/500)*5k = 50k)
+    inter = client.post(
+        "/api/v1/orders/estimate-shipping",
+        json={"shipping_province": "Hà Nội", "order_items": [{"product_id": 1, "quantity": 1}]},
+        headers=buyer,
+    )
+    assert inter.status_code == 200
+    assert float(inter.json()["total_shipping_fee"]) == 50000
 
 
 def test_multi_seller_checkout_splits_orders(client, buyer, contact_id):

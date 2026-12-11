@@ -108,9 +108,45 @@ class OrderResponse(OrderBase, ORMModel):
     is_deleted: bool
 
 
+class TransactionSummaryResponse(ORMModel):
+    transaction_id: int
+    transaction_type: int = 0
+    amount: Decimal
+    transaction_status: int = 0
+    reference_number: str | None = None
+    paid_at: UTCDateTime | None = None
+    created_at: UTCDateTime
+
+
+class ShippingEstimateRequest(BaseModel):
+    contact_id: int | None = None
+    shipping_province: str | None = None
+    order_items: list[OrderItemCreate]
+
+
+class SellerShippingBreakdown(BaseModel):
+    seller_id: int
+    seller_name: str
+    subtotal: Decimal
+    shipping_fee: Decimal
+    weight_grams: int
+    is_o2o: bool
+    same_province: bool
+    label: str
+
+
+class ShippingEstimateResponse(BaseModel):
+    total_shipping_fee: Decimal
+    parcels: list[SellerShippingBreakdown] = []
+
+
 class OrderWithDetailsResponse(OrderResponse):
     order_details: list[OrderDetailResponse] = []
     buyer: UserResponse | None = None
+    seller: UserResponse | None = None
+    payment_method: PaymentMethodResponse | None = None
+    transactions: list[TransactionSummaryResponse] = []
+    disputes: list["DisputeResponse"] = []
     related_order_ids: list[int] = []
 
 

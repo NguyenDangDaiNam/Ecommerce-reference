@@ -62,4 +62,20 @@ export class OrderService {
   checkVoucher(code: string, orderAmount: number): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/check-voucher/${code}?order_amount=${orderAmount}`);
   }
+
+  estimateShipping(payload: {
+    contact_id?: number | null;
+    shipping_province?: string | null;
+    order_items: OrderItem[];
+  }): Observable<{ total_shipping_fee: number; parcels: any[] }> {
+    return this.http.post<{ total_shipping_fee: number; parcels: any[] }>(`${this.apiUrl}/estimate-shipping`, payload);
+  }
+
+  confirmReceived(orderId: number): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${orderId}`, { order_status: 5 });
+  }
+
+  openDispute(orderId: number, payload: { reason: string; description?: string; evidence_urls?: string[] }): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/${orderId}/disputes`, payload);
+  }
 }

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms'; // <-- BẮT BUỘC CÓ ĐỂ CH�
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { UIService } from '../../../core/services/ui.service';
+import { extractErrorMessage } from '../../../core/utils/api-error';
 
 @Component({
   selector: 'app-order-manage',
@@ -36,6 +37,7 @@ export class OrderManageComponent implements OnInit {
   showConfirmModal = false;
   confirmOrder: any = null;
   confirmTargetStatus: number = 0;
+  trackingNumberInput: string = '';
   isUpdatingStatus = false;
 
   // Lọc Đơn hàng: KẾT HỢP TRẠNG THÁI + TÌM KIẾM
@@ -47,6 +49,8 @@ export class OrderManageComponent implements OnInit {
       list = list.filter(o => 
         o.order_id?.toString().includes(term) ||
         o.buyer?.full_name?.toLowerCase().includes(term) ||
+        o.receiver_name?.toLowerCase().includes(term) ||
+        o.receiver_phone?.toLowerCase().includes(term) ||
         o.tracking_number?.toLowerCase().includes(term)
       );
     }
@@ -146,20 +150,35 @@ export class OrderManageComponent implements OnInit {
       1: { class: 'custom-badge badge-info', label: 'Đã xác nhận' },
       2: { class: 'custom-badge badge-primary', label: 'Đang giao hàng' },
       3: { class: 'custom-badge badge-success', label: 'Đã giao' },
-      4: { class: 'custom-badge badge-danger', label: 'Đã hủy' }
+      4: { class: 'custom-badge badge-danger', label: 'Đã hủy' },
+      5: { class: 'custom-badge badge-success', label: 'Hoàn tất' },
+      6: { class: 'custom-badge badge-danger', label: 'Khiếu nại' },
+      7: { class: 'custom-badge badge-secondary', label: 'Hoàn tiền' }
     };
     return statusMap[status] || { class: 'custom-badge badge-secondary', label: 'Không xác định' };
+  }
+
+  getPaymentStatusLabel(status: number): string {
+    const labels: Record<number, string> = {
+      0: 'Chưa thanh toán / COD',
+      1: 'Đang giữ tiền (Escrow)',
+      2: 'Đã giải ngân vào ví',
+      3: 'Đã hoàn tiền cho khách'
+    };
+    return labels[status] || 'Chưa thanh toán';
   }
 
   openConfirmModal(order: any, newStatus: number) {
     this.confirmOrder = order;
     this.confirmTargetStatus = newStatus;
+    this.trackingNumberInput = order.tracking_number || '';
     this.showConfirmModal = true;
   }
 
   closeConfirmModal() {
     this.showConfirmModal = false;
     this.confirmOrder = null;
+    this.trackingNumberInput = '';
   }
 
   confirmUpdateStatus() {
@@ -170,7 +189,12 @@ export class OrderManageComponent implements OnInit {
       this.closeDetailModal();
     }
 
-    this.http.put(`${this.apiUrl}/orders/${this.confirmOrder.order_id}`, { order_status: this.confirmTargetStatus }).subscribe({
+    const payload: any = { order_status: this.confirmTargetStatus };
+    if (this.confirmTargetStatus === 2 && this.trackingNumberInput.trim()) {
+      payload.tracking_number = this.trackingNumberInput.trim();
+    }
+
+    this.http.put(`${this.apiUrl}/orders/${this.confirmOrder.order_id}`, payload).subscribe({
       next: () => {
         this.isUpdatingStatus = false;
         this.closeConfirmModal();
@@ -179,7 +203,7 @@ export class OrderManageComponent implements OnInit {
       error: (err) => {
         this.isUpdatingStatus = false;
         this.closeConfirmModal();
-        this.uiService.showError(err.error?.message || 'Cập nhật thất bại', 'Lỗi Hệ Thống');
+        this.uiService.showError(extractErrorMessage(err, 'Cập nhật thất bại'), 'Lỗi Hệ Thống');
         this.cdr.detectChanges();
       }
     });

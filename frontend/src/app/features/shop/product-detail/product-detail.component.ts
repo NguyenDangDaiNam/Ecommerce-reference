@@ -123,6 +123,7 @@ export class ProductDetailComponent implements OnInit {
     });
   }
   selectedVoucher: string = '';
+  selectedQuantity: number = 1;
   userRating: number = 5;
   commentText: string = '';
   visibleReviewCount: number = 5;
@@ -256,25 +257,45 @@ export class ProductDetailComponent implements OnInit {
     return this.product.reviews.filter((r: any) => r.rating > 0);
   }
 
-  addToCart(): void {
+  changeQuantity(delta: number): void {
     if (!this.product) return;
+    const next = this.selectedQuantity + delta;
+    this.selectedQuantity = Math.max(1, Math.min(next, this.product.quantity || 1));
+  }
 
-    // 1. Kiểm tra đăng nhập (Giữ nguyên logic của bạn)
+  addToCart(): void {
+    if (!this.product || this.isOwnProduct()) return;
+
     if (!this.authService.isLoggedIn()) {
-        const modalElement = document.getElementById('loginModal');
-        if (modalElement) {
-            const modal = (window as any).bootstrap.Modal.getOrCreateInstance(modalElement);
-            modal.show();
-        }
-        return;
+      const modalElement = document.getElementById('loginModal');
+      if (modalElement) {
+        const modal = (window as any).bootstrap.Modal.getOrCreateInstance(modalElement);
+        modal.show();
+      }
+      return;
     }
-    this.cartService.addToCart(this.product);
-    this.router.navigate(['/customer/cart']); 
+    this.cartService.addToCart(this.product, this.selectedQuantity);
+  }
+
+  buyNow(): void {
+    if (!this.product || this.isOwnProduct() || this.product.quantity <= 0) return;
+
+    if (!this.authService.isLoggedIn()) {
+      const modalElement = document.getElementById('loginModal');
+      if (modalElement) {
+        const modal = (window as any).bootstrap.Modal.getOrCreateInstance(modalElement);
+        modal.show();
+      }
+      return;
+    }
+    this.router.navigate(['/customer/checkout'], {
+      queryParams: { buyNow: this.product.product_id, qty: this.selectedQuantity }
+    });
   }
 
   canAddToCart(): boolean {
     if (!this.product || this.isOwnProduct()) return false;
     const inCart = this.cartService.getProductQuantityInCart(this.product.product_id);
-    return this.product.quantity > 0 && inCart < this.product.quantity;
+    return this.product.quantity > 0 && inCart + this.selectedQuantity <= this.product.quantity;
   }
 }

@@ -3,7 +3,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.constants import (
     PAYMENT_TIMEOUT_MINUTES,
@@ -20,6 +20,7 @@ from app.core.exceptions import BadRequestError, NotFoundError
 from app.crud.base import CRUDBase
 from app.models import Dispute, Order, OrderDetail, PaymentMethod, Product, Transaction, User, Voucher
 from app.services.fraud_detection import score_transaction
+from app.services.shipping import calculate_seller_shipping
 
 
 def calculate_discount(voucher: Voucher, order_amount: Decimal) -> Decimal:
@@ -52,7 +53,19 @@ def _split_amount_proportionally(total: Decimal, weights: list[Decimal]) -> list
 
 class CRUDOrder(CRUDBase[Order]):
     def get_by_id(self, db: Session, order_id: int) -> Order | None:
-        return db.query(Order).filter(Order.order_id == order_id, Order.is_deleted == False).first()
+        return (
+            db.query(Order)
+            .options(
+                joinedload(Order.buyer),
+                joinedload(Order.seller),
+                joinedload(Order.payment_method),
+                joinedload(Order.order_details).joinedload(OrderDetail.product).joinedload(Product.product_images),
+                joinedload(Order.transactions),
+                joinedload(Order.disputes),
+            )
+            .filter(Order.order_id == order_id, Order.is_deleted == False)
+            .first()
+        )
 
     def get_seller_ids(self, db: Session, order_id: int) -> set[int]:
         order = self.get_by_id(db, order_id)
@@ -128,9 +141,52 @@ class CRUDOrder(CRUDBase[Order]):
 
     # ---------- checkout ----------
 
-    def estimate_total(self, db: Session, items: list[dict], shipping_fee: Decimal) -> Decimal:
+    def estimate_shipping(self, db: Session, items: list[dict], shipping_province: str | None) -> dict:
+        """Compute per-seller shipping breakdown from live product weight, transfer method, and province."""
+        products = self._load_products(db, items)
+        qty_by_pid: dict[int, int] = defaultdict(int)
+        for item in items:
+            qty_by_pid[item["product_id"]] += int(item["quantity"])
+
+        items_by_seller: dict[int, list[tuple[Product, int]]] = defaultdict(list)
+        for pid, qty in qty_by_pid.items():
+            prod = products[pid]
+            items_by_seller[prod.seller_id].append((prod, qty))
+
+        seller_ids = list(items_by_seller.keys())
+        sellers = {
+            u.user_id: u.full_name
+            for u in db.query(User).filter(User.user_id.in_(seller_ids)).all()
+        }
+
+        parcels = []
+        total_shipping = Decimal("0")
+        for sid in seller_ids:
+            group = items_by_seller[sid]
+            subtotal = sum((p.price * Decimal(q) for p, q in group), Decimal("0"))
+            calc = calculate_seller_shipping(group, shipping_province)
+            total_shipping += calc["shipping_fee"]
+            parcels.append(
+                {
+                    "seller_id": sid,
+                    "seller_name": sellers.get(sid, f"Người bán #{sid}"),
+                    "subtotal": subtotal,
+                    "shipping_fee": calc["shipping_fee"],
+                    "weight_grams": calc["weight_grams"],
+                    "is_o2o": calc["is_o2o"],
+                    "same_province": calc["same_province"],
+                    "label": calc["label"],
+                }
+            )
+        return {"total_shipping_fee": total_shipping, "parcels": parcels}
+
+    def estimate_total(
+        self, db: Session, items: list[dict], shipping_province: str | None = None
+    ) -> Decimal:
         prices = self._load_products(db, items)
-        return sum((prices[i["product_id"]].price * i["quantity"] for i in items), Decimal("0")) + shipping_fee
+        subtotal = sum((prices[i["product_id"]].price * i["quantity"] for i in items), Decimal("0"))
+        shipping = self.estimate_shipping(db, items, shipping_province)["total_shipping_fee"]
+        return subtotal + shipping
 
     def _load_products(self, db: Session, items: list[dict]) -> dict[int, Product]:
         ids = {item["product_id"] for item in items}
@@ -213,7 +269,10 @@ class CRUDOrder(CRUDBase[Order]):
             voucher.usage_count += 1
 
         discounts = _split_amount_proportionally(grand_discount, seller_subtotals)
-        shipping_fees = _split_amount_proportionally(shipping_fee, seller_subtotals)
+        shipping_fees = [
+            calculate_seller_shipping(items_by_seller[sid], shipping_province)["shipping_fee"]
+            for sid in seller_ids
+        ]
 
         payment_method = db.get(PaymentMethod, payment_method_id)
         expires_at = (

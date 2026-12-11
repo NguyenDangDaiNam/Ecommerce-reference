@@ -96,7 +96,10 @@
       <div class="col-lg-4">
         <div class="card border-0 shadow-lg rounded-4 sticky-top" style="top: 20px; z-index: 10;">
           <div class="card-body p-4">
-            <h5 class="fw-bold mb-4 text-center">TÓM TẮT ĐƠN HÀNG</h5>
+            <h5 class="fw-bold mb-3 text-center">TÓM TẮT ĐƠN HÀNG</h5>
+            <div *ngIf="isBuyNowMode" class="alert alert-warning py-2 px-3 small rounded-3 mb-3">
+              <i class="bi bi-lightning-charge-fill me-1"></i><strong>Chế độ Mua ngay</strong> — Giỏ hàng của bạn được giữ nguyên.
+            </div>
             
             <div class="cart-items-preview mb-4 custom-scrollbar" style="max-height: 250px; overflow-y: auto;">
               <div *ngFor="let item of cartItems" class="d-flex align-items-center mb-3">
@@ -146,8 +149,15 @@
                 <span class="text-dark">{{ getSubtotal() | number:'1.0-0' }} đ</span>
               </li>
               <li class="list-group-item d-flex justify-content-between align-items-center px-0 bg-transparent text-muted small border-0 py-1">
-                Phí vận chuyển
-                <span class="text-dark">{{ shippingFee | number:'1.0-0' }} đ</span>
+                <span>Phí vận chuyển <span *ngIf="shippingParcels.length > 1">({{ shippingParcels.length }} kiện)</span></span>
+                <span class="text-dark fw-medium">
+                  <span *ngIf="isEstimatingShipping" class="spinner-border spinner-border-sm"></span>
+                  <ng-container *ngIf="!isEstimatingShipping">{{ shippingFee === 0 ? 'Miễn phí' : (shippingFee | number:'1.0-0') + ' đ' }}</ng-container>
+                </span>
+              </li>
+              <li *ngFor="let p of shippingParcels" class="list-group-item d-flex justify-content-between align-items-center px-0 bg-transparent text-muted border-0 py-0" style="font-size: 0.78rem;">
+                <span class="text-truncate me-2">↳ {{ p.seller_name }} ({{ p.label }})</span>
+                <span class="text-nowrap">{{ p.shipping_fee === 0 ? '0 đ' : (p.shipping_fee | number:'1.0-0') + ' đ' }}</span>
               </li>
               <li class="list-group-item d-flex justify-content-between align-items-center px-0 bg-transparent text-success small fw-bold border-0 py-1" *ngIf="discountAmount > 0">
                 Mã giảm giá
@@ -161,7 +171,7 @@
 
             <div class="action-buttons">
               <!-- Nút COD -->
-              <button *ngIf="selectedPaymentMethodId !== 2" (click)="placeOrder()" [disabled]="isSubmitting || !selectedAddressId" class="btn btn-warning btn-lg w-100 rounded-pill fw-bold shadow-sm">
+              <button *ngIf="selectedPaymentMethodId !== PAYMENT.PAYPAL" (click)="placeOrder()" [disabled]="isSubmitting || !selectedAddressId" class="btn btn-warning btn-lg w-100 rounded-pill fw-bold shadow-sm">
                 <span *ngIf="!isSubmitting">XÁC NHẬN ĐẶT HÀNG</span>
                 <span *ngIf="isSubmitting" class="spinner-border spinner-border-sm"></span>
               </button>
@@ -172,8 +182,8 @@
               </div>
             </div>
             
-            <a routerLink="/cart" class="btn btn-link w-100 text-muted mt-2 text-decoration-none small">
-              Quay lại giỏ hàng
+            <a [routerLink]="isBuyNowMode ? '/shop' : '/customer/cart'" class="btn btn-link w-100 text-muted mt-2 text-decoration-none small">
+              {{ isBuyNowMode ? 'Quay lại cửa hàng' : 'Quay lại giỏ hàng' }}
             </a>
           </div>
         </div>
