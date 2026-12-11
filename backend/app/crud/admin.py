@@ -4,11 +4,12 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.constants import OrderStatus, ProductStatus, RoleId
+from app.core.constants import OrderStatus, ProductStatus, ReportStatus, RoleId
 from app.core.exceptions import BadRequestError
 from app.core.security import hash_password
+from app.crud.stats import revenue_series
 from app.crud.user import new_random_key
-from app.models import Order, Product, Role, SystemFeedback, User
+from app.models import Order, Product, ProductReport, Role, SystemFeedback, User
 from app.schemas import AdminDashboardStats, SystemFeedbackCreate, UserCreate
 
 logger = logging.getLogger(__name__)
@@ -16,22 +17,41 @@ logger = logging.getLogger(__name__)
 
 class CRUDAdmin:
     def get_stats(self, db: Session) -> AdminDashboardStats:
+        recognised = (Order.order_status.in_((OrderStatus.DELIVERED, OrderStatus.COMPLETED)), Order.is_deleted == False)
+        gmv = db.query(func.sum(Order.final_amount)).filter(*recognised).scalar() or 0
         return AdminDashboardStats(
             total_users=db.query(func.count(User.user_id))
             .filter(User.is_active == True, User.is_deleted == False)
             .scalar(),
-            total_orders=db.query(func.count(Order.order_id)).filter(Order.is_deleted == False).scalar(),
+            locked_users=db.query(func.count(User.user_id))
+            .filter(User.is_active == False, User.is_deleted == False)
+            .scalar(),
+            total_orders=db.query(func.count(Order.order_id))
+            .filter(Order.order_status != OrderStatus.CANCELLED, Order.is_deleted == False)
+            .scalar(),
             pending_products=db.query(func.count(Product.product_id))
             .filter(Product.status == ProductStatus.PENDING, Product.is_deleted == False)
             .scalar(),
-            total_revenue=db.query(func.sum(Order.final_amount))
-            .filter(Order.order_status.in_((OrderStatus.DELIVERED, OrderStatus.COMPLETED)), Order.is_deleted == False)
-            .scalar()
-            or 0,
+            pending_reports=db.query(func.count(ProductReport.report_id))
+            .filter(ProductReport.status == ReportStatus.PENDING)
+            .scalar(),
+            total_revenue=gmv,
+            gmv=gmv,
+            platform_revenue=db.query(func.sum(Order.platform_fee)).filter(*recognised).scalar() or 0,
         )
 
+    def get_revenue_series(self, db: Session, view: str):
+        return revenue_series(db, view)
+
     def list_users(self, db: Session, skip: int = 0, limit: int = 20) -> list[User]:
-        return db.query(User).filter(User.is_deleted == False).offset(skip).limit(limit).all()
+        return (
+            db.query(User)
+            .filter(User.is_deleted == False)
+            .order_by(User.created_at.desc(), User.user_id.desc())
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
 
     def create_moderator(self, db: Session, data: UserCreate) -> User:
         role = db.get(Role, RoleId.MODERATOR)

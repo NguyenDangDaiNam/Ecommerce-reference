@@ -1,17 +1,19 @@
 from sqlalchemy import func
 from sqlalchemy.orm import Query, Session, joinedload
 
-from app.core.constants import OrderStatus, ProductStatus
+from app.core.constants import OrderStatus, ProductStatus, ReportStatus
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.core.slug import generate_unique_slug, slugify
 from app.crud.base import CRUDBase
 from app.models import Category, Order, OrderDetail, Product, ProductImage, ProductReport, Review, SearchLog
 from app.schemas import ProductReportCreate, ReviewCreate
 
+NEWEST_FIRST = (Product.created_at.desc(), Product.product_id.desc())
+
 SORT_COLUMNS = {
-    "created_at": Product.created_at.desc(),
-    "price": Product.price.asc(),
-    "rating": Product.avg_rating.desc(),
+    "created_at": NEWEST_FIRST,
+    "price": (Product.price.asc(), Product.product_id.desc()),
+    "rating": (Product.avg_rating.desc(), *NEWEST_FIRST),
 }
 
 
@@ -45,14 +47,21 @@ class CRUDProduct(CRUDBase[Product]):
         return (
             self._visible(db)
             .filter(Category.is_active == True)
-            .order_by(SORT_COLUMNS.get(order_by, SORT_COLUMNS["created_at"]))
+            .order_by(*SORT_COLUMNS.get(order_by, SORT_COLUMNS["created_at"]))
             .offset(skip)
             .limit(limit)
             .all()
         )
 
     def get_by_category(self, db: Session, category_id: int, skip: int = 0, limit: int = 100) -> list[Product]:
-        return self._visible(db).filter(Product.category_id == category_id).offset(skip).limit(limit).all()
+        return (
+            self._visible(db)
+            .filter(Product.category_id == category_id)
+            .order_by(*NEWEST_FIRST)
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
 
     def search(
         self, db: Session, query_str: str, skip: int = 0, limit: int = 100, user_id: int | None = None
@@ -71,7 +80,7 @@ class CRUDProduct(CRUDBase[Product]):
                 | norm_desc.ilike(pattern)
                 | (func.similarity(norm_title, normalized_query) > 0.2)
             )
-            .order_by(func.similarity(norm_title, normalized_query).desc(), Product.created_at.desc())
+            .order_by(func.similarity(norm_title, normalized_query).desc(), *NEWEST_FIRST)
             .offset(skip)
             .limit(limit)
             .all()
@@ -86,6 +95,7 @@ class CRUDProduct(CRUDBase[Product]):
             db.query(Product)
             .options(joinedload(Product.product_images))
             .filter(Product.seller_id == seller_id, Product.is_deleted == False)
+            .order_by(*NEWEST_FIRST)
             .offset(skip)
             .limit(limit)
             .all()
@@ -96,6 +106,7 @@ class CRUDProduct(CRUDBase[Product]):
             db.query(Product)
             .options(joinedload(Product.product_images))
             .filter(Product.status == status, Product.is_deleted == False)
+            .order_by(*NEWEST_FIRST)
             .offset(skip)
             .limit(limit)
             .all()
@@ -203,10 +214,46 @@ class CRUDProduct(CRUDBase[Product]):
     def create_report(
         self, db: Session, product_id: int, reporter_id: int, report_in: ProductReportCreate
     ) -> ProductReport:
-        if not db.query(Product.product_id).filter(Product.product_id == product_id, Product.is_deleted == False).first():
+        """Report a listing, or one of its reviews when `review_id` is given."""
+        product = db.query(Product).filter(Product.product_id == product_id, Product.is_deleted == False).first()
+        if not product:
             raise NotFoundError("Product not found")
+
+        if report_in.review_id is not None:
+            review = (
+                db.query(Review)
+                .filter(
+                    Review.review_id == report_in.review_id,
+                    Review.product_id == product_id,
+                    Review.is_deleted == False,
+                )
+                .first()
+            )
+            if not review:
+                raise NotFoundError("Review not found")
+            if review.buyer_id == reporter_id:
+                raise BadRequestError("Bạn không thể báo cáo đánh giá của chính mình.")
+        elif product.seller_id == reporter_id:
+            raise BadRequestError("Bạn không thể báo cáo sản phẩm của chính mình.")
+
+        already_reported = (
+            db.query(ProductReport.report_id)
+            .filter(
+                ProductReport.product_id == product_id,
+                ProductReport.reporter_id == reporter_id,
+                ProductReport.status == ReportStatus.PENDING,
+                ProductReport.review_id.is_(None)
+                if report_in.review_id is None
+                else ProductReport.review_id == report_in.review_id,
+            )
+            .first()
+        )
+        if already_reported:
+            raise BadRequestError("Bạn đã gửi báo cáo cho nội dung này và đang chờ kiểm duyệt viên xử lý.")
+
         report = ProductReport(
             product_id=product_id,
+            review_id=report_in.review_id,
             reporter_id=reporter_id,
             reason=report_in.reason,
             description=report_in.description,

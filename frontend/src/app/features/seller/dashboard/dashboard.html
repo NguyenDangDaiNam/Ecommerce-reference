@@ -25,7 +25,7 @@
             <div class="icon-box bg-primary-light"><i class="bi bi-box-seam text-primary"></i></div>
           </div>
           <h2 class="fw-bold mb-0 text-dark">{{ stats.totalProducts }}</h2>
-          <span class="text-muted small fw-medium">Đang hiển thị trên sàn</span>
+          <span class="text-muted small fw-medium">Đang bán ({{ stats.pendingProducts }} chờ duyệt)</span>
         </div>
       </div>
     </div>
@@ -51,7 +51,7 @@
             <div class="icon-box bg-warning-light"><i class="bi bi-wallet2 text-warning"></i></div>
           </div>
           <h2 class="fw-bold mb-0 text-dark">{{ stats.revenue | currency:'VND':'symbol':'1.0-0' }}</h2>
-          <span class="text-success small fw-medium"><i class="bi bi-graph-up me-1"></i>Đã thanh toán</span>
+          <span class="text-success small fw-medium"><i class="bi bi-graph-up me-1"></i>Đã giải ngân: {{ stats.releasedRevenue | currency:'VND':'symbol':'1.0-0' }}</span>
         </div>
       </div>
     </div>
@@ -63,8 +63,8 @@
             <h6 class="text-uppercase fw-bold text-muted small mb-0">Đánh giá</h6>
             <div class="icon-box bg-danger-light"><i class="bi bi-star-fill text-danger"></i></div>
           </div>
-          <h2 class="fw-bold mb-0 text-dark">{{ stats.rating }} / 5.0</h2>
-          <span class="text-muted small fw-medium">Điểm trung bình</span>
+          <h2 class="fw-bold mb-0 text-dark">{{ stats.reviewCount > 0 ? (stats.rating + ' / 5.0') : 'Chưa có' }}</h2>
+          <span class="text-muted small fw-medium">{{ stats.reviewCount }} lượt đánh giá</span>
         </div>
       </div>
     </div>

@@ -221,6 +221,11 @@ export class ShopComponent implements OnInit {
     return price.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
   }
 
+  isOwnProduct(product: Product): boolean {
+    const uid = this.authService.currentUser()?.user_id;
+    return uid !== undefined && uid !== null && product.seller_id === uid;
+  }
+
   addToCart(product: Product) {
     if (!this.authService.isLoggedIn()) {
       const modalElement = document.getElementById('loginModal');

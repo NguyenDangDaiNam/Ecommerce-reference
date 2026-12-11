@@ -1,10 +1,9 @@
-from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, field_validator
 
 from app.core.constants import ProductStatus
-from app.schemas.common import ORMModel
+from app.schemas.common import ORMModel, UTCDateTime
 from app.schemas.user import UserResponse
 
 # ---------- Category ----------
@@ -32,7 +31,7 @@ class CategoryResponse(CategoryBase, ORMModel):
     slug: str | None = None
     is_active: bool
     is_deleted: bool
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 # ---------- Product ----------
@@ -91,8 +90,8 @@ class ProductResponse(ProductBase, ORMModel):
     avg_rating: Decimal = Decimal("0")
     review_count: int = 0
     is_deleted: bool
-    created_at: datetime
-    updated_at: datetime | None = None
+    created_at: UTCDateTime
+    updated_at: UTCDateTime | None = None
     product_images: list[ProductImageResponse] = []
 
     @computed_field
@@ -122,7 +121,8 @@ class ProductReviewResponse(ORMModel):
     rating: int
     content: str | None = None
     is_verified_purchase: bool = False
-    created_at: datetime
+    is_deleted: bool = False
+    created_at: UTCDateTime
     reviewer: UserResponse | None = None
 
 
@@ -138,8 +138,8 @@ class ReviewResponse(ORMModel):
     content: str | None = None
     is_verified_purchase: bool
     helpful_count: int
-    created_at: datetime
-    updated_at: datetime | None = None
+    created_at: UTCDateTime
+    updated_at: UTCDateTime | None = None
     is_deleted: bool
     reviewer: UserResponse | None = None
     product: ProductResponse | None = None
@@ -149,6 +149,7 @@ class ReviewResponse(ORMModel):
 
 
 class ProductReportCreate(BaseModel):
+    review_id: int | None = None  # set when reporting a review instead of the listing
     reason: str = Field(..., min_length=3, max_length=255)
     description: str | None = None
     evidence_url: str | None = Field(None, max_length=500)
@@ -157,18 +158,26 @@ class ProductReportCreate(BaseModel):
 class ProductReportResponse(ORMModel):
     report_id: int
     product_id: int
+    review_id: int | None = None
     reporter_id: int
     reason: str
     description: str | None = None
     evidence_url: str | None = None
     status: int
     handled_by: int | None = None
-    created_at: datetime
-    resolved_at: datetime | None = None
+    created_at: UTCDateTime
+    resolved_at: UTCDateTime | None = None
     reporter: UserResponse | None = None
     product: ProductResponse | None = None
+    review: ProductReviewResponse | None = None
 
 
 class ProductDetailResponse(ProductResponse):
     seller: UserResponse | None = None
     reviews: list[ProductReviewResponse] = []
+
+    @field_validator("reviews", mode="before")
+    @classmethod
+    def _visible_reviews_newest_first(cls, reviews):
+        visible = [r for r in reviews or [] if not getattr(r, "is_deleted", False)]
+        return sorted(visible, key=lambda r: (r.created_at, r.review_id), reverse=True)

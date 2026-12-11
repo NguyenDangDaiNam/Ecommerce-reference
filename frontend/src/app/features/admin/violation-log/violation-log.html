@@ -59,7 +59,7 @@
                 <td>
                   <span [ngClass]="log.action_taken?.includes('MODERATOR') ? 'text-primary' : 'text-warning-custom'" class="fw-bold small">
                     <i class="bi" [ngClass]="log.action_taken?.includes('MODERATOR') ? 'bi-person-badge-fill' : 'bi-person-check-fill'"></i> 
-                    {{ getExecutioner(log.action_taken) }}
+                    {{ getExecutioner(log) }}
                   </span>
                 </td>
                 <td class="text-secondary italic" style="font-size: 0.9rem;">

@@ -3,14 +3,16 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, get_current_user, get_db
-from app.core.constants import OrderStatus, RoleId
+from app.core.constants import OrderStatus, ProductStatus, RoleId
+from app.crud.stats import revenue_series
 from app.crud.user import crud_user
-from app.models import ContactInfo, Order, OrderDetail, Product, Review, User
+from app.models import ContactInfo, Order, Product, Review, User
 from app.schemas import (
     ChangePasswordRequest,
     ContactInfoCreate,
     ContactInfoResponse,
     Message,
+    RevenuePoint,
     UserDetailResponse,
     UserResponse,
     UserUpdate,
@@ -135,35 +137,59 @@ def delete_contact(contact_id: int, current_user: User = Depends(get_current_use
 
 @router.get("/seller/dashboard-stats")
 def get_seller_stats(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    seller_orders = db.query(Order).filter(Order.seller_id == current_user.user_id, Order.is_deleted == False)
+    seller_id = current_user.user_id
 
-    total_products = (
-        db.query(func.count(Product.product_id))
-        .filter(Product.seller_id == current_user.user_id, Product.is_deleted == False)
-        .scalar()
-    )
-    new_orders = seller_orders.filter(Order.order_status == OrderStatus.PENDING).count()
-    revenue = (
-        db.query(func.sum(Order.seller_payout))
+    def count_products(*conditions) -> int:
+        return (
+            db.query(func.count(Product.product_id))
+            .filter(Product.seller_id == seller_id, Product.is_deleted == False, *conditions)
+            .scalar()
+        )
+
+    def payout(*statuses) -> float:
+        total = (
+            db.query(func.sum(Order.seller_payout))
+            .filter(Order.seller_id == seller_id, Order.order_status.in_(statuses), Order.is_deleted == False)
+            .scalar()
+        )
+        return float(total or 0)
+
+    new_orders = (
+        db.query(func.count(Order.order_id))
         .filter(
-            Order.seller_id == current_user.user_id,
-            Order.order_status.in_((OrderStatus.DELIVERED, OrderStatus.COMPLETED)),
-            Order.is_deleted == False,
+            Order.seller_id == seller_id, Order.order_status == OrderStatus.PENDING, Order.is_deleted == False
         )
         .scalar()
     )
-    avg_rating = (
-        db.query(func.avg(Review.rating))
+    avg_rating, review_count = (
+        db.query(func.avg(Review.rating), func.count(Review.review_id))
         .join(Product)
-        .filter(Product.seller_id == current_user.user_id, Review.is_deleted == False)
-        .scalar()
+        .filter(Product.seller_id == seller_id, Review.is_deleted == False)
+        .one()
     )
     return {
-        "totalProducts": total_products,
+        # listings currently visible on the marketplace
+        "totalProducts": count_products(Product.status == ProductStatus.APPROVED),
+        "pendingProducts": count_products(Product.status == ProductStatus.PENDING),
         "newOrders": new_orders,
-        "revenue": float(revenue or 0),
+        # earned = delivered + completed orders (after the 5% platform fee)
+        "revenue": payout(OrderStatus.DELIVERED, OrderStatus.COMPLETED),
+        # part of it already released to the seller's balance (buyer confirmed / dispute rejected)
+        "releasedRevenue": payout(OrderStatus.COMPLETED),
+        # orders in progress whose money is still held in escrow
+        "pendingRevenue": payout(OrderStatus.CONFIRMED, OrderStatus.SHIPPING),
         "rating": round(float(avg_rating or 0), 1),
+        "reviewCount": review_count,
     }
+
+
+@router.get("/seller/revenue-chart", response_model=list[RevenuePoint])
+def get_seller_revenue_chart(
+    view: str = Query("year", pattern="^(year|month)$"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return revenue_series(db, view, seller_id=current_user.user_id)
 
 
 # ---------- admin / public profiles ----------

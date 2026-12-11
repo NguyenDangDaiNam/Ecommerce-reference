@@ -1,9 +1,8 @@
-from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, EmailStr, Field
 
-from app.schemas.common import ORMModel
+from app.schemas.common import ORMModel, UTCDateTime
 
 
 class RoleResponse(ORMModel):
@@ -11,7 +10,7 @@ class RoleResponse(ORMModel):
     role_name: str
     description: str | None = None
     is_deleted: bool
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 class UserBase(BaseModel):
@@ -45,9 +44,9 @@ class UserResponse(UserBase, ORMModel):
     role_id: int | None = None
     is_active: bool
     is_deleted: bool
-    created_at: datetime
-    updated_at: datetime | None = None
-    last_login: datetime | None = None
+    created_at: UTCDateTime
+    updated_at: UTCDateTime | None = None
+    last_login: UTCDateTime | None = None
     email_verified: bool
     trust_score: float | None = None
     avatar_url: str | None = None

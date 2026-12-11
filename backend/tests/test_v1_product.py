@@ -14,10 +14,10 @@ def test_public_listing_only_shows_approved(client):
     assert all(p["status"] == 1 and p["is_approved"] for p in products)
 
 
-def test_seller_does_not_see_own_listings(client, seller):
+def test_seller_sees_own_approved_listings(client, seller):
     me = client.get("/api/v1/auth/me", headers=seller).json()
     products = client.get("/api/v1/products", headers=seller).json()
-    assert all(p["seller_id"] != me["user_id"] for p in products)
+    assert any(p["seller_id"] == me["user_id"] for p in products)
 
 
 def test_create_product_then_moderate(client, seller, mod_headers, png_bytes):

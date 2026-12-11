@@ -12,7 +12,7 @@ import { CartItem } from '../../../core/services/cart.service';
   standalone: true,
   imports: [CommonModule, RouterLink, FormsModule, AsyncPipe],
   template: `
-    <nav class="navbar navbar-expand-lg navbar-dark" style="background-color: #F39C12;">
+    <nav class="navbar navbar-expand-lg navbar-dark" style="background-color: #F39C12; position: relative; z-index: 1035;">
       <div class="container">
         <a class="navbar-brand" routerLink="/">Oldshop</a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
@@ -115,23 +115,28 @@ import { CartItem } from '../../../core/services/cart.service';
             </li>
 
             <!-- Admin & Moderator Management Dropdown -->
-            <li class="nav-item dropdown" *ngIf="user()?.role === 'ADMIN' || user()?.role === 'MODERATOR'">
-              <a class="nav-link dropdown-toggle d-flex align-items-center text-primary fw-bold" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <li class="nav-item dropdown" *ngIf="roleId === 1 || roleId === 2">
+              <a class="nav-link dropdown-toggle d-flex align-items-center text-white fw-bold" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                 <i class="bi bi-shield-lock me-1"></i>
                 Quản lý
               </a>
               <ul class="dropdown-menu dropdown-menu-end border-0 shadow-lg p-2 rounded-4 mt-2" aria-labelledby="adminDropdown">
-                <li *ngIf="user()?.role === 'ADMIN'">
-                  <a class="dropdown-item py-2 rounded-3" routerLink="/admin/user-manage">
-                    <i class="bi bi-people-fill me-2 text-primary"></i> Quản lý người dùng
+                <li *ngIf="roleId === 1">
+                  <a class="dropdown-item py-2 rounded-3" routerLink="/admin/dashboard">
+                    <i class="bi bi-speedometer2 me-2 text-primary"></i> Admin Dashboard
                   </a>
                 </li>
-                <li *ngIf="user()?.role === 'ADMIN'">
+                <li *ngIf="roleId === 1">
+                  <a class="dropdown-item py-2 rounded-3" routerLink="/admin/moderator-manage">
+                    <i class="bi bi-people-fill me-2 text-primary"></i> Quản lý nhân sự
+                  </a>
+                </li>
+                <li *ngIf="roleId === 1">
                   <a class="dropdown-item py-2 rounded-3" routerLink="/admin/category-manage">
                     <i class="bi bi-tags-fill me-2 text-primary"></i> Quản lý danh mục
                   </a>
                 </li>
-                <li *ngIf="user()?.role === 'MODERATOR'">
+                <li *ngIf="roleId === 2">
                   <a class="dropdown-item py-2 rounded-3" routerLink="/moderator/dashboard">
                     <i class="bi bi-speedometer2 me-2 text-warning"></i> Moderator Dashboard
                   </a>
@@ -235,6 +240,7 @@ import { CartItem } from '../../../core/services/cart.service';
     }
     .dropdown-menu {
       min-width: 250px;
+      z-index: 1040;
       animation: fadeIn 0.15s ease-out;
     }
     @keyframes fadeIn {
@@ -272,6 +278,10 @@ export class HeaderComponent {
   
   isLoggedIn = this.authService.isLoggedIn;
   user = this.authService.currentUser;
+
+  get roleId(): number | null {
+    return this.authService.getUserRole();
+  }
 
   email = '';
   password = '';

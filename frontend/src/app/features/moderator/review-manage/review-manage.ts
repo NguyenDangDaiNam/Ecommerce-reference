@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ProductService } from '../../../shared/services/product.service';
 import { ModeratorService } from '../../../shared/services/moderator.service';
 import { UIService } from '../../../core/services/ui.service';
+import { extractErrorMessage } from '../../../core/utils/api-error';
 
 declare var bootstrap: any;
 
@@ -16,13 +17,13 @@ declare var bootstrap: any;
   styleUrl: './review-manage.scss'
 })
 export class ReviewManageComponent implements OnInit {
-  reportedReviews: any[] = [];
+  reports: any[] = [];
   isLoading = false;
+  statusFilter: number | null = 0; // 0: Pending, 1: Resolved, 2: Dismissed, null: All
 
-  // Modal State
-  selectedReview: any = null;
-  actionType: 'reject_product' | 'ban_user' | null = null;
-  actionReason: string = '';
+  selectedReport: any = null;
+  actionType: 'ban_user' | null = null;
+  actionReason = '';
   isActionLoading = false;
 
   constructor(
@@ -33,79 +34,122 @@ export class ReviewManageComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.loadReportedReviews();
+    this.loadReports();
   }
 
-  loadReportedReviews() {
+  switchFilter(status: number | null) {
+    this.statusFilter = status;
+    this.loadReports();
+  }
+
+  loadReports() {
     this.isLoading = true;
-    this.productService.getReportedReviews().subscribe({
-      next: (data: any) => {
-        this.reportedReviews = data;
+    const statusArg = this.statusFilter === null ? undefined : this.statusFilter;
+    this.productService.getReports(statusArg).subscribe({
+      next: (data: any[]) => {
+        this.reports = data || [];
         this.isLoading = false;
         this.cdr.detectChanges();
       },
       error: (err: any) => {
-        this.uiService.showError('Không thể tải danh sách báo cáo');
+        this.uiService.showError(extractErrorMessage(err, 'Không thể tải danh sách báo cáo'));
         this.isLoading = false;
         this.cdr.detectChanges();
       }
     });
   }
 
-  openActionModal(review: any, type: 'reject_product' | 'ban_user') {
-    this.selectedReview = review;
-    this.actionType = type;
+  resolveReport(report: any, dismiss: boolean) {
+    if (this.isActionLoading) return;
+    const confirmText = dismiss
+      ? 'Bỏ qua báo cáo này?'
+      : report.review_id
+        ? 'Xác nhận ẩn bình luận vi phạm này?'
+        : 'Xác nhận gỡ sản phẩm vi phạm và trừ điểm uy tín người bán?';
+    if (!confirm(confirmText)) return;
+
+    this.isActionLoading = true;
+    this.productService.handleReport(report.report_id, dismiss).subscribe({
+      next: () => {
+        this.isActionLoading = false;
+        this.uiService.showSuccess(
+          dismiss
+            ? 'Đã bỏ qua báo cáo.'
+            : report.review_id
+              ? 'Đã ẩn bình luận vi phạm và ghi nhật ký.'
+              : 'Đã gỡ sản phẩm vi phạm và trừ điểm uy tín người bán.'
+        );
+        this.loadReports();
+      },
+      error: (err: any) => {
+        this.isActionLoading = false;
+        this.uiService.showError(extractErrorMessage(err, 'Không thể xử lý báo cáo'));
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  getTargetUserId(report: any): number | null {
+    return report.review_id ? (report.review?.buyer_id ?? null) : (report.product?.seller_id ?? null);
+  }
+
+  getTargetLabel(report: any): string {
+    if (report.review_id) {
+      return report.review?.reviewer?.full_name || `Người bình luận #${report.review?.buyer_id ?? '?'}`;
+    }
+    return `Người bán #${report.product?.seller_id ?? '?'}`;
+  }
+
+  getStatusBadge(status: number): { label: string; cls: string } {
+    switch (status) {
+      case 0: return { label: 'Chờ xử lý', cls: 'bg-warning text-dark' };
+      case 1: return { label: 'Đã xử lý', cls: 'bg-success' };
+      case 2: return { label: 'Đã bỏ qua', cls: 'bg-secondary' };
+      default: return { label: 'Không rõ', cls: 'bg-secondary' };
+    }
+  }
+
+  openBanModal(report: any) {
+    this.selectedReport = report;
+    this.actionType = 'ban_user';
     this.actionReason = '';
     const modalEl = document.getElementById('actionModal');
     if (modalEl) {
-      new bootstrap.Modal(modalEl).show();
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
   }
 
   closeActionModal() {
     const modalEl = document.getElementById('actionModal');
-    const modal = bootstrap.Modal.getInstance(modalEl);
-    if (modal) modal.hide();
+    if (modalEl) {
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    }
   }
 
   confirmAction() {
-    if (!this.actionReason.trim()) {
+    if (!this.actionReason.trim() || !this.selectedReport) {
       this.uiService.showError('Vui lòng nhập lý do!');
+      return;
+    }
+    const targetUserId = this.getTargetUserId(this.selectedReport);
+    if (!targetUserId) {
+      this.uiService.showError('Không xác định được tài khoản vi phạm.');
       return;
     }
 
     this.isActionLoading = true;
-    if (this.actionType === 'reject_product') {
-      this.productService.updateProductStatus(this.selectedReview.product_id, 2, this.actionReason).subscribe({
-        next: () => {
-          this.uiService.showSuccess('Đã từ chối sản phẩm');
-          this.closeActionModal();
-          this.loadReportedReviews();
-          this.isActionLoading = false;
-        },
-        error: (err: any) => {
-          this.uiService.showError('Lỗi khi từ chối sản phẩm: ' + (err.error?.detail || ''));
-          this.isActionLoading = false;
-        }
-      });
-    } else if (this.actionType === 'ban_user') {
-      const sellerId = this.selectedReview.product?.seller_id;
-      if (!sellerId) {
-        this.uiService.showError('Không tìm thấy thông tin người bán. Vui lòng xem chi tiết sản phẩm.');
+    this.moderatorService.banUser(targetUserId, this.actionReason.trim()).subscribe({
+      next: () => {
+        this.uiService.showSuccess('Đã khóa tài khoản vi phạm.');
+        this.closeActionModal();
         this.isActionLoading = false;
-        return;
+        this.loadReports();
+      },
+      error: (err: any) => {
+        this.uiService.showError(extractErrorMessage(err, 'Lỗi khi khóa tài khoản'));
+        this.isActionLoading = false;
+        this.cdr.detectChanges();
       }
-      this.moderatorService.banUser(sellerId, this.actionReason).subscribe({
-        next: () => {
-          this.uiService.showSuccess('Đã khóa tài khoản người bán');
-          this.closeActionModal();
-          this.isActionLoading = false;
-        },
-        error: (err: any) => {
-          this.uiService.showError('Lỗi khi khóa tài khoản: ' + (err.error?.detail || ''));
-          this.isActionLoading = false;
-        }
-      });
-    }
+    });
   }
 }

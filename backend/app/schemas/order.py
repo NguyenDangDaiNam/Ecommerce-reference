@@ -1,11 +1,10 @@
-from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.catalog import ProductResponse
-from app.schemas.common import ORMModel
+from app.schemas.common import ORMModel, UTCDateTime
 from app.schemas.user import UserResponse
 
 # ---------- Payment method / address book ----------
@@ -36,7 +35,7 @@ class ContactInfoResponse(ContactInfoBase, ORMModel):
     user_id: int
     is_default: bool
     is_deleted: bool
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 # ---------- Order ----------
@@ -91,7 +90,7 @@ class OrderResponse(OrderBase, ORMModel):
     buyer_id: int
     seller_id: int
     checkout_group_id: UUID | None = None
-    order_date: datetime
+    order_date: UTCDateTime
     total_amount: Decimal
     discount_amount: Decimal
     final_amount: Decimal
@@ -103,9 +102,9 @@ class OrderResponse(OrderBase, ORMModel):
     receiver_phone: str | None = None
     shipping_province: str | None = None
     tracking_number: str | None = None
-    payment_expires_at: datetime | None = None
-    delivered_at: datetime | None = None
-    completed_at: datetime | None = None
+    payment_expires_at: UTCDateTime | None = None
+    delivered_at: UTCDateTime | None = None
+    completed_at: UTCDateTime | None = None
     is_deleted: bool
 
 
@@ -139,8 +138,8 @@ class DisputeResponse(ORMModel):
     status: int
     resolved_by: int | None = None
     resolution_note: str | None = None
-    created_at: datetime
-    resolved_at: datetime | None = None
+    created_at: UTCDateTime
+    resolved_at: UTCDateTime | None = None
 
 
 # ---------- Voucher ----------
@@ -153,8 +152,8 @@ class VoucherBase(BaseModel):
     discount_value: Decimal = Field(..., gt=0)
     max_usage: int | None = None
     min_order_amount: Decimal | None = None
-    valid_from: datetime
-    valid_to: datetime
+    valid_from: UTCDateTime
+    valid_to: UTCDateTime
 
 
 class VoucherCreate(VoucherBase):
@@ -165,8 +164,8 @@ class VoucherUpdate(BaseModel):
     description: str | None = None
     discount_value: Decimal | None = None
     max_usage: int | None = None
-    valid_from: datetime | None = None
-    valid_to: datetime | None = None
+    valid_from: UTCDateTime | None = None
+    valid_to: UTCDateTime | None = None
     min_order_amount: Decimal | None = None
     is_active: bool | None = None
     is_deleted: bool | None = None
@@ -177,7 +176,7 @@ class VoucherResponse(VoucherBase, ORMModel):
     usage_count: int
     is_active: bool
     is_deleted: bool
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 class VoucherCheckResponse(BaseModel):

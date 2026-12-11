@@ -138,6 +138,7 @@ class ProductReport(Base):
 
     report_id = Column(Integer, primary_key=True, index=True)
     product_id = Column(Integer, ForeignKey("product.product_id"), nullable=False, index=True)
+    review_id = Column(Integer, ForeignKey("review.review_id"), nullable=True, index=True)
     reporter_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
     reason = Column(String(255), nullable=False)
     description = Column(Text)
@@ -148,6 +149,7 @@ class ProductReport(Base):
     resolved_at = Column(DateTime)
 
     product = relationship("Product", back_populates="reports")
+    review = relationship("Review")
     reporter = relationship("User", foreign_keys=[reporter_id])
     handler = relationship("User", foreign_keys=[handled_by])
 

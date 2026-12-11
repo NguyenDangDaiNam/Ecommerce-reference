@@ -9,6 +9,7 @@ import { CartService } from '../../../core/services/cart.service';
 import { UIService } from '../../../core/services/ui.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryService } from '../../../shared/services/category.service';
+import { extractErrorMessage } from '../../../core/utils/api-error';
 declare var bootstrap: any;
 
 @Component({
@@ -89,9 +90,28 @@ export class ProductDetailComponent implements OnInit {
   reportingId: number | null = null;
   reportCategory: string = '';
   reportReason: string = '';
+  isSubmittingReport = false;
   couponCode: string = '';
 
-  applyCoupon(): void {
+  readonly productReportReasons = [
+    'Hàng giả, hàng nhái',
+    'Lừa đảo',
+    'Mô tả / hình ảnh không đúng thực tế',
+    'Sản phẩm bị cấm bán',
+    'Khác'
+  ];
+  readonly reviewReportReasons = [
+    'Spam / quảng cáo',
+    'Ngôn từ xúc phạm',
+    'Nội dung sai sự thật',
+    'Khác'
+  ];
+
+  get reportReasonOptions(): string[] {
+    return this.reportingType === 'review' ? this.reviewReportReasons : this.productReportReasons;
+  }
+
+    applyCoupon(): void {
     if (!this.couponCode.trim()) {
       this.uiService.showError('Vui lòng nhập mã giảm giá!');
       return;
@@ -141,7 +161,7 @@ export class ProductDetailComponent implements OnInit {
             this.loadProduct(this.product.product_id);
         },
         error: (err) => {
-            this.uiService.showError('Lỗi khi gửi đánh giá: ' + (err.error?.detail || ''));
+            this.uiService.showError(extractErrorMessage(err, 'Không thể gửi đánh giá lúc này.'), 'Không gửi được đánh giá');
         }
     });
   }
@@ -151,42 +171,29 @@ export class ProductDetailComponent implements OnInit {
   }
 
   reportProduct(): void {
-    if (!this.authService.isLoggedIn()) {
-        const modalElement = document.getElementById('loginModal');
-        if (modalElement) {
-            const modal = (window as any).bootstrap.Modal.getOrCreateInstance(modalElement);
-            modal.show();
-        }
-        return;
-    }
-    this.reportingType = 'product';
-    this.reportingId = this.product?.product_id || null;
-    this.reportCategory = '';
-    this.reportReason = '';
-    const modalElement = document.getElementById('reportModal');
-    if (modalElement) {
-      const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
-      modal.show();
-    }
+    this.openReportModal('product', this.product?.product_id || null);
   }
 
   reportReview(reviewId: number): void {
+    this.openReportModal('review', reviewId);
+  }
+
+  private openReportModal(type: 'product' | 'review', id: number | null): void {
     if (!this.authService.isLoggedIn()) {
-        const modalElement = document.getElementById('loginModal');
-        if (modalElement) {
-            const modal = (window as any).bootstrap.Modal.getOrCreateInstance(modalElement);
-            modal.show();
-        }
-        return;
+      const modalElement = document.getElementById('loginModal');
+      if (modalElement) {
+        (window as any).bootstrap.Modal.getOrCreateInstance(modalElement).show();
+      }
+      return;
     }
-    this.reportingType = 'review';
-    this.reportingId = reviewId;
+    this.reportingType = type;
+    this.reportingId = id;
     this.reportCategory = '';
     this.reportReason = '';
+    this.isSubmittingReport = false;
     const modalElement = document.getElementById('reportModal');
     if (modalElement) {
-      const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
-      modal.show();
+      bootstrap.Modal.getOrCreateInstance(modalElement).show();
     }
   }
 
@@ -195,29 +202,53 @@ export class ProductDetailComponent implements OnInit {
       this.uiService.showError('Vui lòng chọn lý do báo cáo!');
       return;
     }
+    if (!this.product || this.isSubmittingReport) return;
 
-    if (!this.product) return;
-
-    let reportContent = `[Báo cáo ${this.reportingType === 'product' ? 'Sản phẩm' : 'Đánh giá #' + this.reportingId}] Lý do: ${this.reportCategory} - ${this.reportReason}`;
-
-    this.productService.submitReview(this.product.product_id, {
-        rating: 0,
-        content: reportContent
+    this.isSubmittingReport = true;
+    this.productService.submitReport(this.product.product_id, {
+      reason: this.reportCategory,
+      description: this.reportReason?.trim() || undefined,
+      review_id: this.reportingType === 'review' && this.reportingId ? this.reportingId : undefined
     }).subscribe({
-        next: () => {
-            this.uiService.showSuccess('Báo cáo của bạn đã được gửi tới đội ngũ quản trị.');
-            this.reportCategory = '';
-            this.reportReason = '';
-            const reportModalEl = document.getElementById('reportModal');
-            if (reportModalEl) {
-                const m = bootstrap.Modal.getOrCreateInstance(reportModalEl);
-                m.hide();
-            }
-        },
-        error: (err) => {
-            this.uiService.showError('Lỗi khi gửi báo cáo: ' + (err.error?.detail || ''));
-        }
+      next: () => {
+        this.isSubmittingReport = false;
+        this.hideReportModal();
+        this.uiService.showSuccess('Báo cáo của bạn đã được gửi tới đội ngũ kiểm duyệt.');
+      },
+      error: (err) => {
+        this.isSubmittingReport = false;
+        this.hideReportModal();
+        this.uiService.showError(extractErrorMessage(err, 'Không thể gửi báo cáo lúc này.'), 'Không gửi được báo cáo');
+      }
     });
+  }
+
+  private hideReportModal(): void {
+    const el = document.getElementById('reportModal');
+    if (el) {
+      bootstrap.Modal.getOrCreateInstance(el).hide();
+    }
+    this.reportCategory = '';
+    this.reportReason = '';
+  }
+
+  // ---------- rating helpers (real data from the API, not hard-coded) ----------
+
+  ratingStars(): Array<'full' | 'half' | 'empty'> {
+    const avg = Number(this.product?.avg_rating || 0);
+    return [1, 2, 3, 4, 5].map(i => (avg >= i ? 'full' : avg >= i - 0.5 ? 'half' : 'empty'));
+  }
+
+  get currentUserId(): number | null {
+    return this.authService.currentUser()?.user_id ?? null;
+  }
+
+  isOwnProduct(): boolean {
+    return !!this.product && this.currentUserId !== null && this.product.seller_id === this.currentUserId;
+  }
+
+  isOwnReview(review: any): boolean {
+    return this.currentUserId !== null && review.buyer_id === this.currentUserId;
   }
 
   getValidReviews(): any[] {
@@ -242,7 +273,7 @@ export class ProductDetailComponent implements OnInit {
   }
 
   canAddToCart(): boolean {
-    if (!this.product) return false;
+    if (!this.product || this.isOwnProduct()) return false;
     const inCart = this.cartService.getProductQuantityInCart(this.product.product_id);
     return this.product.quantity > 0 && inCart < this.product.quantity;
   }

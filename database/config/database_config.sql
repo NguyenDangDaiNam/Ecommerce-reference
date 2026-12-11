@@ -6,7 +6,10 @@
 -- whatever server it runs against. In Docker the values are passed as
 -- `postgres -c ...` flags, see deploy/docker-compose.yml.
 
-SET timezone = 'Asia/Ho_Chi_Minh';
+-- Every TIMESTAMP column stores UTC (the backend writes datetime.utcnow() and the API
+-- serialises it with a 'Z' suffix). Seed rows using NOW() must therefore be UTC as well,
+-- otherwise seeded rows look 7 hours "newer" than rows created by the app.
+SET timezone = 'UTC';
 SET client_encoding = 'UTF8';
 SET search_path TO public;
 

@@ -101,9 +101,25 @@ export class ProductService {
     return this.http.post<any>(`${this.apiUrl}/${productId}/reviews`, data, { headers });
   }
 
-  getReportedReviews(): Observable<any[]> {
-    const token = sessionStorage.getItem('token');
-    const headers = { 'Authorization': `Bearer ${token}` };
-    return this.http.get<any[]>(`${environment.apiUrl}/moderator/reviews/violations`, { headers });
+  /** Report a listing, or one of its reviews when `review_id` is given. */
+  submitReport(
+    productId: number,
+    data: { reason: string; description?: string; review_id?: number }
+  ): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/${productId}/reports`, data);
+  }
+
+  getReports(status?: number): Observable<any[]> {
+    const params: any = {};
+    if (status !== undefined) params.status_filter = status.toString();
+    return this.http.get<any[]>(`${environment.apiUrl}/moderator/reports`, { params });
+  }
+
+  handleReport(reportId: number, dismiss: boolean): Observable<any> {
+    return this.http.post<any>(
+      `${environment.apiUrl}/moderator/reports/${reportId}/handle`,
+      {},
+      { params: { dismiss: String(dismiss) } }
+    );
   }
 }

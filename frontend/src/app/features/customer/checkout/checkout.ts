@@ -7,6 +7,7 @@ import { ContactService, ContactInfo } from '../../../shared/services/contact.se
 import { OrderService, PaymentMethod, OrderCreate } from '../../../shared/services/order.service';
 import { UIService } from '../../../core/services/ui.service';
 import { environment } from '../../../../environments/environment';
+import { extractErrorMessage } from '../../../core/utils/api-error';
 import { Subscription } from 'rxjs';
 
 declare var paypal: any;
@@ -211,7 +212,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
             this.isLoading = false;
             this.uiService.showSuccess("Thanh toán thành công!", "Hoàn tất");
             this.cartService.clearCart(); // Xóa sạch local cart
-            this.router.navigate(['/customer/profile/orders']);
+            this.router.navigate(['/customer/my-orders']);
           },
           error: (err) => {
             this.isLoading = false;
@@ -268,13 +269,13 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     this.isSubmitting = true;
     this.orderService.createOrder(this.prepareOrderData()).subscribe({
       next: () => {
-        this.uiService.showSuccess('Thành công!');
+        this.uiService.showSuccess('Đặt hàng thành công!');
         this.cartService.clearCart();
-        this.router.navigate(['/customer/profile/orders']);
+        this.router.navigate(['/customer/my-orders']);
       },
       error: (err) => {
         this.isSubmitting = false;
-        this.uiService.showError('Lỗi đặt hàng');
+        this.uiService.showError(extractErrorMessage(err, 'Lỗi đặt hàng'));
         this.cdr.detectChanges();
       }
     });

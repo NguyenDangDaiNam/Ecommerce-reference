@@ -1,9 +1,8 @@
-from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, EmailStr, Field
 
-from app.schemas.common import ORMModel
+from app.schemas.common import ORMModel, UTCDateTime
 
 
 class ProductApprovalRequest(BaseModel):
@@ -26,9 +25,11 @@ class ViolationLogResponse(ORMModel):
     log_id: int
     user_id: int
     username: str | None = None
+    actor_id: int | None = None
+    actor_username: str | None = None
     reason: str
     action_taken: str
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 class SystemFeedbackCreate(BaseModel):
@@ -54,11 +55,33 @@ class SystemFeedbackResponse(ORMModel):
     subject: str
     content: str
     status: int
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 class AdminDashboardStats(BaseModel):
-    total_users: int
-    total_revenue: Decimal
+    total_users: int  # active, non-deleted accounts
+    locked_users: int
+    total_orders: int  # every order that was not cancelled
     pending_products: int
-    total_orders: int
+    pending_reports: int
+    total_revenue: Decimal  # GMV of delivered/completed orders (kept for backward compatibility)
+    gmv: Decimal  # same value, explicit name
+    platform_revenue: Decimal  # platform fees collected on delivered/completed orders
+
+
+class ModeratorStats(BaseModel):
+    pending_products: int
+    pending_reports: int
+    manageable_users: int
+    locked_users: int
+
+    @property
+    def total_tasks(self) -> int:
+        return self.pending_products + self.pending_reports
+
+
+class RevenuePoint(BaseModel):
+    label: str
+    gmv: Decimal
+    revenue: Decimal  # seller payout for seller charts, platform fee for admin charts
+    orders: int

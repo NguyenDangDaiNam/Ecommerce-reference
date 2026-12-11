@@ -25,6 +25,11 @@ export class ModeratorService {
 
   constructor(private http: HttpClient) {}
 
+  // Dashboard stats
+  getStats(): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/stats`);
+  }
+
   // Product moderation
   getPendingProducts(): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/products/pending`);

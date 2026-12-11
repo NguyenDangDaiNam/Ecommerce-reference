@@ -135,3 +135,7 @@
 .video-promo-full:hover {
   border-color: rgba(66, 133, 244, 0.3);
 }
+// Sticky columns must stay below the navbar dropdown (z-index 1035 in header.ts),
+// otherwise the product photo covers the "Tài khoản" menu.
+.gallery-sticky { z-index: 10; }
+.main-image-wrapper, .report-badge { z-index: 1; }

@@ -64,13 +64,13 @@ class CRUDOrder(CRUDBase[Order]):
         query = db.query(Order).filter(Order.buyer_id == buyer_id, Order.is_deleted == False)
         if status is not None:
             query = query.filter(Order.order_status == status)
-        return query.order_by(Order.order_date.desc()).offset(skip).limit(limit).all()
+        return query.order_by(Order.order_date.desc(), Order.order_id.desc()).offset(skip).limit(limit).all()
 
     def get_by_seller(self, db: Session, seller_id: int, skip: int = 0, limit: int = 100) -> list[Order]:
         return (
             db.query(Order)
             .filter(Order.seller_id == seller_id, Order.is_deleted == False)
-            .order_by(Order.order_date.desc())
+            .order_by(Order.order_date.desc(), Order.order_id.desc())
             .offset(skip)
             .limit(limit)
             .all()
@@ -98,7 +98,7 @@ class CRUDOrder(CRUDBase[Order]):
                 Order.payment_method_id == payment_method_id,
                 Order.is_deleted == False,
             )
-            .order_by(Order.order_date.desc())
+            .order_by(Order.order_date.desc(), Order.order_id.desc())
             .first()
         )
         if order and (datetime.utcnow() - order.order_date).total_seconds() < 300:

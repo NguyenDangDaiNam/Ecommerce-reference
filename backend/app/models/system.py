@@ -32,11 +32,13 @@ class ViolationLog(Base):
 
     log_id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
+    actor_id = Column(Integer, ForeignKey("user.user_id"), nullable=True)  # staff who acted; NULL: system
     reason = Column(String(500), nullable=False)
     action_taken = Column(String(50), nullable=False)  # BAN, DEACTIVATE, PRODUCT_REMOVAL...
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
-    user = relationship("User")
+    user = relationship("User", foreign_keys=[user_id])
+    actor = relationship("User", foreign_keys=[actor_id])
 
     __table_args__ = (
         Index("idx_violation_log_user", "user_id"),

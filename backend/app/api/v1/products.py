@@ -52,7 +52,7 @@ def list_products(
     current_user: User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
-    """Approved products. Logged-in sellers don't see their own listings."""
+    """Approved products, including the caller's own listings (the UI marks them)."""
     if search:
         products = crud_product.search(
             db, search, skip=skip, limit=limit, user_id=current_user.user_id if current_user else None
@@ -61,9 +61,6 @@ def list_products(
         products = crud_product.get_by_category(db, category_id, skip=skip, limit=limit)
     else:
         products = crud_product.get_approved(db, skip=skip, limit=limit, order_by=sort_by)
-
-    if current_user:
-        products = [p for p in products if p.seller_id != current_user.user_id]
     return products
 
 

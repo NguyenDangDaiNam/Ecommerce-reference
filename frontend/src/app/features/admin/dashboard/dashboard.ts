@@ -13,18 +13,22 @@ import Chart from 'chart.js/auto';
 })
 export class AdminDashboardComponent implements OnInit, AfterViewInit {
   @ViewChild('adminChart') adminChart!: ElementRef;
-  
+
   stats: any = {
     total_users: 0,
+    locked_users: 0,
     total_orders: 0,
     pending_products: 0,
-    total_revenue: 0
+    pending_reports: 0,
+    total_revenue: 0,
+    gmv: 0,
+    platform_revenue: 0
   };
   isLoading = true;
 
-  // Biến điều khiển Chart
   chartView: 'year' | 'month' = 'year';
   chartInstance: any;
+  private chartPoints: any[] = [];
 
   constructor(
     private adminService: AdminService,
@@ -36,7 +40,7 @@ export class AdminDashboardComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    this.initChart();
+    this.loadChart();
   }
 
   loadStats() {
@@ -53,20 +57,38 @@ export class AdminDashboardComponent implements OnInit, AfterViewInit {
         this.cdr.detectChanges();
       }
     });
+    if (this.adminChart) {
+      this.loadChart();
+    }
   }
 
   switchChartView(view: 'year' | 'month') {
     if (this.chartView === view) return;
     this.chartView = view;
     this.cdr.detectChanges();
-    this.updateChartData();  
+    this.loadChart();
   }
 
-  initChart() {
+  loadChart() {
+    this.adminService.getRevenueChart(this.chartView).subscribe({
+      next: (points) => {
+        this.chartPoints = points || [];
+        this.renderChart();
+      },
+      error: (err) => console.error('Error loading admin revenue chart:', err)
+    });
+  }
+
+  private renderChart() {
+    if (!this.adminChart?.nativeElement) return;
     const ctx = this.adminChart.nativeElement.getContext('2d');
     const gradient = ctx.createLinearGradient(0, 0, 0, 400);
     gradient.addColorStop(0, 'rgba(13, 110, 253, 0.2)');
     gradient.addColorStop(1, 'rgba(13, 110, 253, 0)');
+
+    const labels = this.chartPoints.map(p => p.label);
+    const gmvData = this.chartPoints.map(p => Number(p.gmv || 0));
+    const feeData = this.chartPoints.map(p => Number(p.revenue || 0));
 
     if (this.chartInstance) {
       this.chartInstance.destroy();
@@ -75,26 +97,40 @@ export class AdminDashboardComponent implements OnInit, AfterViewInit {
     this.chartInstance = new Chart(ctx, {
       type: 'line',
       data: {
-        labels: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'],
-        datasets: [{
-          label: 'Doanh thu (VND)',
-          data: [45000000, 52000000, 48000000, 70000000, 65000000, 80000000, 85000000, 0, 0, 0, 0, 0],
-          borderColor: '#0d6efd',
-          borderWidth: 3,
-          pointBackgroundColor: '#ffffff',
-          pointBorderColor: '#0d6efd',
-          pointBorderWidth: 2,
-          pointRadius: 4,
-          fill: true,
-          backgroundColor: gradient,
-          tension: 0.4
-        }]
+        labels,
+        datasets: [
+          {
+            label: 'Tổng GMV (VND)',
+            data: gmvData,
+            borderColor: '#0d6efd',
+            borderWidth: 3,
+            pointBackgroundColor: '#ffffff',
+            pointBorderColor: '#0d6efd',
+            pointBorderWidth: 2,
+            pointRadius: 4,
+            fill: true,
+            backgroundColor: gradient,
+            tension: 0.35
+          },
+          {
+            label: 'Doanh thu phí sàn (VND)',
+            data: feeData,
+            borderColor: '#198754',
+            borderWidth: 2,
+            pointBackgroundColor: '#ffffff',
+            pointBorderColor: '#198754',
+            pointBorderWidth: 2,
+            pointRadius: 3,
+            fill: false,
+            tension: 0.35
+          }
+        ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { display: false }
+          legend: { display: true, position: 'top' }
         },
         scales: {
           y: {
@@ -109,21 +145,5 @@ export class AdminDashboardComponent implements OnInit, AfterViewInit {
         }
       }
     });
-  }
-
-  updateChartData() {
-    if (!this.chartInstance) return;
-
-    if (this.chartView === 'year') {
-      this.chartInstance.data.labels = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
-      this.chartInstance.data.datasets[0].data = [45000000, 52000000, 48000000, 70000000, 65000000, 80000000, 85000000, 0, 0, 0, 0, 0];
-    } else {
-      // Fake data 30 ngày cho tháng
-      this.chartInstance.data.labels = Array.from({length: 30}, (_, i) => `Ngày ${i + 1}`);
-      this.chartInstance.data.datasets[0].data = Array.from({length: 30}, () => Math.floor(Math.random() * 5000000) + 1000000);
-    }
-
-    // Cập nhật lại biểu đồ với animation
-    this.chartInstance.update();
   }
 }

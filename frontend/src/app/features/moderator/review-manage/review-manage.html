@@ -1,8 +1,14 @@
 <div class="admin-content-wrapper delay-animation">
-  <header class="bg-white rounded-3 shadow-sm p-4 mb-4 d-flex justify-content-between align-items-center border">
+  <header class="bg-white rounded-3 shadow-sm p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3 border">
     <div>
-      <h2 class="fw-bold text-dark mb-1">Quản lý Báo cáo vi phạm (Reviews)</h2>
-      <p class="text-muted mb-0">Theo dõi và xử lý các đánh giá rác, báo cáo xấu từ người dùng.</p>
+      <h2 class="fw-bold text-dark mb-1">Quản lý Báo cáo vi phạm</h2>
+      <p class="text-muted mb-0">Theo dõi và xử lý báo cáo sản phẩm &amp; báo cáo bình luận từ người dùng.</p>
+    </div>
+    <div class="btn-group btn-group-sm">
+      <button class="btn" [ngClass]="statusFilter === 0 ? 'btn-warning fw-bold' : 'btn-outline-secondary'" (click)="switchFilter(0)">Chờ xử lý</button>
+      <button class="btn" [ngClass]="statusFilter === 1 ? 'btn-success fw-bold' : 'btn-outline-secondary'" (click)="switchFilter(1)">Đã xử lý</button>
+      <button class="btn" [ngClass]="statusFilter === 2 ? 'btn-secondary fw-bold' : 'btn-outline-secondary'" (click)="switchFilter(2)">Đã bỏ qua</button>
+      <button class="btn" [ngClass]="statusFilter === null ? 'btn-primary fw-bold' : 'btn-outline-secondary'" (click)="switchFilter(null)">Tất cả</button>
     </div>
   </header>
 
@@ -17,49 +23,70 @@
       <table class="table custom-light-table align-middle mb-0">
         <thead>
           <tr>
-            <th width="20%">Sản phẩm</th>
-            <th width="15%">Người bán</th>
-            <th width="15%">Người báo cáo</th>
-            <th width="30%">Nội dung vi phạm / Lý do</th>
-            <th width="10%">Ngày tạo</th>
-            <th width="10%" class="text-end">Hành động</th>
+            <th style="width: 12%">Loại</th>
+            <th style="width: 20%">Sản phẩm / Bình luận</th>
+            <th style="width: 14%">Đối tượng</th>
+            <th style="width: 14%">Người báo cáo</th>
+            <th style="width: 20%">Lý do &amp; Chi tiết</th>
+            <th style="width: 10%">Trạng thái</th>
+            <th style="width: 10%" class="text-end">Hành động</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let review of reportedReviews">
+          <tr *ngFor="let report of reports">
             <td>
-              <div class="fw-bold text-primary text-truncate" style="max-width: 150px;" [title]="review.product?.title || 'Sản phẩm #' + review.product_id">
-                {{ review.product?.title || 'Sản phẩm #' + review.product_id }}
-              </div>
-              <span class="badge bg-secondary mt-1">#{{ review.product_id }}</span>
-            </td>
-            <td>
-              <span class="fw-bold text-danger" [title]="'ID Người bán: ' + review.product?.seller_id">
-                <i class="bi bi-person-badge me-1"></i>{{ review.product?.seller_id ? 'Người bán #' + review.product?.seller_id : 'Không rõ' }}
+              <span *ngIf="report.review_id" class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                <i class="bi bi-chat-left-text me-1"></i>Bình luận #{{ report.review_id }}
+              </span>
+              <span *ngIf="!report.review_id" class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
+                <i class="bi bi-box-seam me-1"></i>Sản phẩm
               </span>
             </td>
             <td>
-              <span class="fw-bold">{{ review.reviewer?.full_name || 'Người dùng #' + review.buyer_id }}</span>
+              <div class="fw-bold text-primary text-truncate" style="max-width: 200px;" [title]="report.product?.title || 'Sản phẩm #' + report.product_id">
+                {{ report.product?.title || 'Sản phẩm #' + report.product_id }}
+              </div>
+              <div *ngIf="report.review" class="small text-muted fst-italic mt-1 text-truncate" style="max-width: 220px;" [title]="report.review.content">
+                "{{ report.review.content }}"
+              </div>
+              <span class="badge bg-secondary mt-1">#{{ report.product_id }}</span>
             </td>
             <td>
-              <p class="mb-0 text-muted">{{ review.content }}</p>
+              <span class="fw-bold text-danger small">
+                <i class="bi bi-person-badge me-1"></i>{{ getTargetLabel(report) }}
+              </span>
             </td>
             <td>
-              <span class="small text-muted">{{ review.created_at | date:'short' }}</span>
+              <span class="fw-semibold small">{{ report.reporter?.full_name || 'Người dùng #' + report.reporter_id }}</span>
+              <div class="small text-muted">{{ report.created_at | date:'dd/MM/yyyy HH:mm' }}</div>
             </td>
             <td>
-              <div class="action-buttons d-flex justify-content-end gap-2">
-                <button class="btn btn-sm btn-warning" (click)="openActionModal(review, 'reject_product')" title="Từ chối sản phẩm">
-                  <i class="bi bi-x-circle"></i>
+              <div class="fw-semibold text-dark small">{{ report.reason }}</div>
+              <p *ngIf="report.description" class="mb-0 small text-muted">{{ report.description }}</p>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="getStatusBadge(report.status).cls">
+                {{ getStatusBadge(report.status).label }}
+              </span>
+            </td>
+            <td>
+              <div class="action-buttons d-flex justify-content-end gap-1" *ngIf="report.status === 0">
+                <button class="btn btn-sm btn-warning" [disabled]="isActionLoading" (click)="resolveReport(report, false)"
+                        [title]="report.review_id ? 'Ẩn bình luận vi phạm' : 'Gỡ sản phẩm & trừ uy tín'">
+                  <i class="bi" [ngClass]="report.review_id ? 'bi-eye-slash' : 'bi-x-circle'"></i>
                 </button>
-                <button class="btn btn-sm btn-danger" (click)="openActionModal(review, 'ban_user')" title="Khóa User bán hàng">
+                <button class="btn btn-sm btn-outline-secondary" [disabled]="isActionLoading" (click)="resolveReport(report, true)" title="Bỏ qua báo cáo">
+                  <i class="bi bi-check2"></i>
+                </button>
+                <button class="btn btn-sm btn-danger" [disabled]="isActionLoading" (click)="openBanModal(report)" title="Khóa tài khoản vi phạm">
                   <i class="bi bi-person-x"></i>
                 </button>
               </div>
+              <span *ngIf="report.status !== 0" class="small text-muted d-block text-end">Đã đóng</span>
             </td>
           </tr>
-          <tr *ngIf="!reportedReviews.length && !isLoading">
-            <td colspan="5" class="text-center py-5 text-muted">
+          <tr *ngIf="!reports.length && !isLoading">
+            <td colspan="7" class="text-center py-5 text-muted">
               <i class="bi bi-shield-check fs-1 mb-3 d-block"></i>
               <h5>Không có báo cáo vi phạm nào</h5>
             </td>
@@ -69,32 +96,30 @@
     </div>
   </div>
 
-  <!-- Action Modal -->
+  <!-- Ban User Modal -->
   <div class="modal fade" id="actionModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-        <div class="modal-header border-0 py-3" [ngClass]="{'bg-warning': actionType === 'reject_product', 'bg-danger text-white': actionType === 'ban_user'}">
+        <div class="modal-header border-0 py-3 bg-danger text-white">
           <h5 class="modal-title fw-bold">
-            <i class="bi" [ngClass]="{'bi-exclamation-triangle': actionType === 'reject_product', 'bi-person-x-fill': actionType === 'ban_user'}"></i>
-            {{ actionType === 'reject_product' ? 'Từ chối Sản phẩm' : 'Khóa Người bán' }}
+            <i class="bi bi-person-x-fill me-2"></i>Khóa tài khoản vi phạm
           </h5>
-          <button type="button" class="btn-close" [ngClass]="{'btn-close-white': actionType === 'ban_user'}" data-bs-dismiss="modal"></button>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body p-4">
           <p class="mb-3">
-            Hành động này sẽ {{ actionType === 'reject_product' ? 'gỡ sản phẩm #' + selectedReview?.product_id + ' khỏi hệ thống' : 'cấm người bán (seller_id: ' + selectedReview?.product?.seller_id + ') đăng nhập và kinh doanh' }}. Vui lòng nhập lý do (bắt buộc):
+            Hành động này sẽ khóa tài khoản <strong>{{ selectedReport ? getTargetLabel(selectedReport) : '' }}</strong>. Vui lòng nhập lý do (bắt buộc):
           </p>
           <label for="review-manage-actionreason" class="visually-hidden">Nhập lý do chi tiết...</label>
           <textarea id="review-manage-actionreason" class="form-control rounded-3" rows="3" placeholder="Nhập lý do chi tiết..." [(ngModel)]="actionReason"></textarea>
         </div>
         <div class="modal-footer border-0">
           <button class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
-          <button class="btn rounded-pill px-4"
-                  [ngClass]="{'btn-warning': actionType === 'reject_product', 'btn-danger': actionType === 'ban_user'}"
+          <button class="btn btn-danger rounded-pill px-4"
                   [disabled]="isActionLoading || !actionReason.trim()"
                   (click)="confirmAction()">
             <span *ngIf="isActionLoading" class="spinner-border spinner-border-sm me-2"></span>
-            Xác nhận
+            Xác nhận khóa
           </button>
         </div>
       </div>

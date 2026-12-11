@@ -15,7 +15,7 @@
 
     <div class="row g-5">
       <div class="col-lg-6">
-        <div class="sticky-top" style="top: 20px;">
+        <div class="sticky-top gallery-sticky" style="top: 20px;">
           <div class="product-gallery">
             <div class="main-image-wrapper mb-3 shadow-sm rounded-4 overflow-hidden border bg-white position-relative">
               <img [src]="getFullImageUrl(primaryImage?.image_url || '')" class="img-fluid w-100 main-image">
@@ -39,14 +39,17 @@
             <span class="badge status-pill bg-success-subtle text-success border border-success-subtle px-3 py-2">
               <i class="bi bi-check2-circle me-1"></i>Đã kiểm duyệt
             </span>
+            <span *ngIf="isOwnProduct()" class="badge status-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2">
+              <i class="bi bi-person-check me-1"></i>Tin đăng của bạn
+            </span>
           </div>
 
           <h1 class="product-title fw-bold text-dark mb-3">{{ product.title }}</h1>
           
           <div class="d-flex align-items-center gap-3 mb-4">
             <div class="text-warning fs-5">
-              <i *ngFor="let s of [1,2,3,4,5]" class="bi" [class.bi-star-fill]="s <= 4" [class.bi-star-half]="s === 5"></i>
-              <span class="ms-2 text-dark fw-bold">4.5</span>
+              <i *ngFor="let s of ratingStars()" class="bi" [class.bi-star-fill]="s === 'full'" [class.bi-star-half]="s === 'half'" [class.bi-star]="s === 'empty'"></i>
+              <span class="ms-2 text-dark fw-bold">{{ product.review_count ? (product.avg_rating | number:'1.1-1') : 'Chưa có đánh giá' }}</span>
             </div>
             <div class="text-muted small border-start ps-3">
               <span class="me-3">{{ product.view_count }} lượt xem</span>
@@ -102,7 +105,7 @@
               <i class="bi bi-google-drive me-2 fs-5"></i> XEM VIDEO THỰC TẾ
             </a>
             <button class="btn btn-buy-now btn-lg rounded-4 py-3 fw-bold flex-grow-1 d-flex align-items-center justify-content-center" [disabled]="!canAddToCart()" (click)="addToCart()">
-              <i class="bi bi-cart-plus-fill me-2 fs-5"></i> THÊM VÀO GIỎ HÀNG
+              <i class="bi bi-cart-plus-fill me-2 fs-5"></i> {{ isOwnProduct() ? 'ĐÂY LÀ SẢN PHẨM CỦA BẠN' : 'THÊM VÀO GIỎ HÀNG' }}
             </button>
           </div>
         </div>
@@ -167,7 +170,7 @@
                         <div class="text-warning small d-flex gap-1">
                           <i *ngFor="let s of [1,2,3,4,5]" class="bi" [class.bi-star-fill]="s <= r.rating" [class.bi-star]="s > r.rating"></i>
                         </div>
-                        <button class="btn btn-sm btn-link text-muted p-0 border-0" style="font-size: 0.8rem;" (click)="reportReview(r.review_id)" title="Báo cáo vi phạm">
+                        <button *ngIf="!isOwnReview(r)" class="btn btn-sm btn-link text-muted p-0 border-0" style="font-size: 0.8rem;" (click)="reportReview(r.review_id)" title="Báo cáo vi phạm">
                           <i class="bi bi-flag"></i> Báo cáo
                         </button>
                       </div>
@@ -208,9 +211,7 @@
             <label for="product-detail-reportcategory" class="form-label fw-bold small">Lý do</label>
             <select id="product-detail-reportcategory" class="form-select rounded-3" [(ngModel)]="reportCategory">
               <option value="">Chọn lý do...</option>
-              <option value="fake">Hàng giả, hàng nhái</option>
-              <option value="scam">Lừa đảo</option>
-              <option value="other">Khác...</option>
+              <option *ngFor="let reason of reportReasonOptions" [value]="reason">{{ reason }}</option>
             </select>
           </div>
           <label for="product-detail-reportreason" class="visually-hidden">Chi tiết thêm...</label>
@@ -218,7 +219,9 @@
         </div>
         <div class="modal-footer border-0">
           <button class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
-          <button class="btn btn-danger rounded-pill px-4" [disabled]="!reportCategory" (click)="confirmReport()">Gửi báo cáo</button>
+          <button class="btn btn-danger rounded-pill px-4" [disabled]="!reportCategory || isSubmittingReport" (click)="submitReport()">
+            <span *ngIf="isSubmittingReport" class="spinner-border spinner-border-sm me-1"></span>Gửi báo cáo
+          </button>
         </div>
       </div>
     </div>

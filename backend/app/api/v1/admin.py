@@ -8,6 +8,7 @@ from app.crud.moderator import crud_moderator
 from app.models import User, Voucher
 from app.schemas import (
     AdminDashboardStats,
+    RevenuePoint,
     SystemFeedbackResponse,
     UserCreate,
     UserLockRequest,
@@ -34,6 +35,16 @@ def list_users(
     admin: User = Depends(get_current_admin),
 ):
     return crud_admin.list_users(db, skip=skip, limit=limit)
+
+
+@router.get("/revenue-chart", response_model=list[RevenuePoint])
+def get_revenue_chart(
+    view: str = Query("year", pattern="^(year|month)$"),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """GMV and platform fees per month (current year) or per day (current month)."""
+    return crud_admin.get_revenue_series(db, view)
 
 
 # ---------- feedback ----------
@@ -85,7 +96,7 @@ def toggle_moderator_status(
     admin: User = Depends(get_current_admin),
 ):
     return crud_moderator.toggle_moderator_status(
-        db, user_id, is_active=status_update.action == "unlock", reason=status_update.reason
+        db, user_id, is_active=status_update.action == "unlock", reason=status_update.reason, actor_id=admin.user_id
     )
 
 
@@ -117,7 +128,7 @@ def list_all_vouchers(
     admin: User = Depends(get_current_admin),
 ):
     """All vouchers, including expired and soft-deleted ones."""
-    return db.query(Voucher).order_by(Voucher.voucher_id).offset(skip).limit(limit).all()
+    return db.query(Voucher).order_by(Voucher.created_at.desc(), Voucher.voucher_id.desc()).offset(skip).limit(limit).all()
 
 
 @router.post("/vouchers", response_model=VoucherResponse)

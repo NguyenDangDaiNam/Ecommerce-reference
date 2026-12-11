@@ -122,9 +122,9 @@ export class ViolationLogComponent implements OnInit {
    */
   getActionClass(action: string): string {
     const act = action?.toUpperCase() || '';
-    if (act.includes('DEACTIVATE_MODERATOR')) return 'badge-danger';
+    if (act.includes('BAN') || act.includes('DEACTIVATE_MODERATOR')) return 'badge-danger';
     if (act.includes('ACTIVATE_MODERATOR')) return 'badge-success';
-    if (act.includes('DEACTIVATE')) return 'badge-orange';
+    if (act.includes('DEACTIVATE') || act.includes('REMOVAL')) return 'badge-orange';
     if (act.includes('ACTIVATE')) return 'badge-warning';
     return 'badge-info';
   }
@@ -138,16 +138,20 @@ export class ViolationLogComponent implements OnInit {
       'DEACTIVATE_MODERATOR': 'Khóa Kiểm duyệt',
       'ACTIVATE_MODERATOR': 'Mở khóa Kiểm duyệt',
       'DEACTIVATE': 'Khóa người dùng',
-      'ACTIVATE': 'Mở khóa người dùng'
+      'ACTIVATE': 'Mở khóa người dùng',
+      'PRODUCT_REMOVAL': 'Gỡ sản phẩm vi phạm',
+      'REVIEW_REMOVAL': 'Ẩn bình luận vi phạm',
+      'BAN': 'Khóa tự động (uy tín = 0)'
     };
     return labels[action.toUpperCase()] || action;
   }
 
   /**
-   * Hiển thị người thực thi dựa trên hành động
+   * Hiển thị người thực thi thực tế từ Backend
    */
-  getExecutioner(action: string): string {
-    return action?.toUpperCase().includes('MODERATOR') ? 'Admin' : 'mod1';
+  getExecutioner(log: any): string {
+    if (log?.actor_username) return log.actor_username;
+    return log?.action_taken?.toUpperCase().includes('MODERATOR') ? 'Admin' : 'Hệ thống';
   }
 
   private scrollToTop() {

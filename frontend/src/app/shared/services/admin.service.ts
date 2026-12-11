@@ -16,6 +16,10 @@ export class AdminService {
     return this.http.get(`${this.apiUrl}/admin/stats`);
   }
 
+  getRevenueChart(view: 'year' | 'month' = 'year'): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/admin/revenue-chart`, { params: { view } });
+  }
+
   // User Management
   getUsers(skip: number = 0, limit: number = 20): Observable<any[]> {
     let params = new HttpParams()
