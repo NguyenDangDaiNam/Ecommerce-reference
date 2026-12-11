@@ -2,6 +2,9 @@ import { Component, signal, OnInit, OnDestroy, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../core/services/auth.service';
+import { ProductService } from '../../shared/services/product.service';
+import { Product } from '../../core/models';
+import { mediaUrl } from '../../core/utils/media-url';
 
 /**
  * Home Component - Professional E-commerce Landing Page
@@ -16,6 +19,10 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class HomeComponent implements OnInit, OnDestroy {
   private authService = inject(AuthService);
+  private productService = inject(ProductService);
+
+  latestProducts = signal<Product[]>([]);
+  totalAvailable = signal<number>(0);
 
   // ===== AUTHENTICATION STATE =====
   /** User authentication state */
@@ -46,7 +53,23 @@ export class HomeComponent implements OnInit, OnDestroy {
    */
   ngOnInit() {
     this.startAutoSlide();
-    this.loadUserData();
+    this.loadLatestProducts();
+  }
+
+  private loadLatestProducts() {
+    this.productService.getProducts({ skip: 0, limit: 8, sort_by: 'created_at' }).subscribe({
+      next: (items) => {
+        this.latestProducts.set(items || []);
+        this.totalAvailable.set((items || []).length);
+      },
+      error: () => {}
+    });
+  }
+
+  getProductImage(product: Product): string {
+    const imgs = product.product_images || [];
+    const primary = imgs.find(i => i.is_primary) || imgs[0];
+    return mediaUrl(primary?.image_url || '', 'assets/images/placeholder.png');
   }
 
   logoutHero() {

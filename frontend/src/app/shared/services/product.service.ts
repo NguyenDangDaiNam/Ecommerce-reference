@@ -19,6 +19,12 @@ export class ProductService {
     limit?: number;
     category_id?: number;
     search?: string;
+    min_price?: number;
+    max_price?: number;
+    min_condition?: number;
+    pickup_province?: string;
+    transfer_method?: number;
+    has_warranty?: boolean;
     sort_by?: string;
   }): Observable<Product[]> {
     let httpParams = new HttpParams();
@@ -28,6 +34,12 @@ export class ProductService {
       if (params.limit !== undefined) httpParams = httpParams.set('limit', params.limit.toString());
       if (params.category_id !== undefined) httpParams = httpParams.set('category_id', params.category_id.toString());
       if (params.search) httpParams = httpParams.set('search', params.search);
+      if (params.min_price !== undefined) httpParams = httpParams.set('min_price', params.min_price.toString());
+      if (params.max_price !== undefined) httpParams = httpParams.set('max_price', params.max_price.toString());
+      if (params.min_condition !== undefined) httpParams = httpParams.set('min_condition', params.min_condition.toString());
+      if (params.pickup_province) httpParams = httpParams.set('pickup_province', params.pickup_province);
+      if (params.transfer_method !== undefined) httpParams = httpParams.set('transfer_method', params.transfer_method.toString());
+      if (params.has_warranty) httpParams = httpParams.set('has_warranty', 'true');
       if (params.sort_by) httpParams = httpParams.set('sort_by', params.sort_by);
     }
 

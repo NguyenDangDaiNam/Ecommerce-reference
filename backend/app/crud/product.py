@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from sqlalchemy import func
 from sqlalchemy.orm import Query, Session, joinedload
 
@@ -13,6 +15,9 @@ NEWEST_FIRST = (Product.created_at.desc(), Product.product_id.desc())
 SORT_COLUMNS = {
     "created_at": NEWEST_FIRST,
     "price": (Product.price.asc(), Product.product_id.desc()),
+    "price_asc": (Product.price.asc(), Product.product_id.desc()),
+    "price_desc": (Product.price.desc(), Product.product_id.desc()),
+    "condition_desc": (Product.condition_rating.desc().nullslast(), *NEWEST_FIRST),
     "rating": (Product.avg_rating.desc(), *NEWEST_FIRST),
 }
 
@@ -42,6 +47,66 @@ class CRUDProduct(CRUDBase[Product]):
             .filter(Product.product_id == product_id, Product.is_deleted == False)
             .first()
         )
+
+    def list_filtered(
+        self,
+        db: Session,
+        *,
+        skip: int = 0,
+        limit: int = 100,
+        category_id: int | None = None,
+        search: str | None = None,
+        min_price: Decimal | None = None,
+        max_price: Decimal | None = None,
+        min_condition: int | None = None,
+        pickup_province: str | None = None,
+        transfer_method: int | None = None,
+        has_warranty: bool = False,
+        sort_by: str = "created_at",
+        user_id: int | None = None,
+    ) -> list[Product]:
+        """Unified server-side catalogue filter & sort for second-hand goods."""
+        query = self._visible(db).filter(Category.is_active == True)
+
+        if category_id is not None:
+            query = query.filter(Product.category_id == category_id)
+        if min_price is not None:
+            query = query.filter(Product.price >= min_price)
+        if max_price is not None:
+            query = query.filter(Product.price <= max_price)
+        if min_condition is not None:
+            query = query.filter(Product.condition_rating >= min_condition)
+        if pickup_province and pickup_province.strip():
+            norm_prov = slugify(pickup_province).replace("-", " ").strip()
+            query = query.filter(
+                func.immutable_unaccent(func.lower(func.coalesce(Product.pickup_province, ""))).ilike(f"%{norm_prov}%")
+            )
+        if transfer_method is not None:
+            query = query.filter(Product.transfer_method == transfer_method)
+        if has_warranty:
+            query = query.filter(Product.warranty_months > 0)
+
+        if search and search.strip():
+            normalized_query = slugify(search).replace("-", " ").strip() or search.strip()
+            pattern = f"%{normalized_query}%"
+            norm_title = func.immutable_unaccent(func.lower(Product.title))
+            norm_desc = func.immutable_unaccent(func.lower(func.coalesce(Product.description, "")))
+            query = query.filter(
+                norm_title.ilike(pattern)
+                | norm_desc.ilike(pattern)
+                | (func.similarity(norm_title, normalized_query) > 0.2)
+            )
+            if sort_by == "created_at":
+                order_clause = (func.similarity(norm_title, normalized_query).desc(), *NEWEST_FIRST)
+            else:
+                order_clause = SORT_COLUMNS.get(sort_by, NEWEST_FIRST)
+            results = query.order_by(*order_clause).offset(skip).limit(limit).all()
+            db.add(SearchLog(user_id=user_id, query_text=search.strip()[:255], result_count=len(results)))
+            db.commit()
+            return results
+
+        order_clause = SORT_COLUMNS.get(sort_by, NEWEST_FIRST)
+        return query.order_by(*order_clause).offset(skip).limit(limit).all()
 
     def get_approved(self, db: Session, skip: int = 0, limit: int = 100, order_by: str = "created_at") -> list[Product]:
         return (

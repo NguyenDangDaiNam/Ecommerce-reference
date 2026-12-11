@@ -1,4 +1,5 @@
 import logging
+from decimal import Decimal
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
@@ -48,20 +49,32 @@ def list_products(
     limit: int = Query(100, ge=1, le=1000),
     category_id: int | None = Query(None),
     search: str | None = Query(None),
-    sort_by: str = Query("created_at", pattern="^(created_at|price|rating)$"),
+    min_price: Decimal | None = Query(None, ge=0),
+    max_price: Decimal | None = Query(None, ge=0),
+    min_condition: int | None = Query(None, ge=1, le=10),
+    pickup_province: str | None = Query(None),
+    transfer_method: int | None = Query(None, ge=1, le=2),
+    has_warranty: bool = Query(False),
+    sort_by: str = Query("created_at", pattern="^(created_at|price|price_asc|price_desc|condition_desc|rating)$"),
     current_user: User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
-    """Approved products, including the caller's own listings (the UI marks them)."""
-    if search:
-        products = crud_product.search(
-            db, search, skip=skip, limit=limit, user_id=current_user.user_id if current_user else None
-        )
-    elif category_id:
-        products = crud_product.get_by_category(db, category_id, skip=skip, limit=limit)
-    else:
-        products = crud_product.get_approved(db, skip=skip, limit=limit, order_by=sort_by)
-    return products
+    """Approved products with server-side search, second-hand filters, and multi-criteria sorting."""
+    return crud_product.list_filtered(
+        db,
+        skip=skip,
+        limit=limit,
+        category_id=category_id,
+        search=search,
+        min_price=min_price,
+        max_price=max_price,
+        min_condition=min_condition,
+        pickup_province=pickup_province,
+        transfer_method=transfer_method,
+        has_warranty=has_warranty,
+        sort_by=sort_by,
+        user_id=current_user.user_id if current_user else None,
+    )
 
 
 @router.get("/seller/my-products", response_model=list[ProductResponse])

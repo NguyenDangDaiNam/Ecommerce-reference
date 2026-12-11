@@ -20,7 +20,7 @@ import { AuthService } from '../../core/services/auth.service';
   styleUrls: ['./shop.scss']
 })
 export class ShopComponent implements OnInit {
-  allProducts: Product[] = [];
+  allProductsCount = 0;
   products: Product[] = [];
   filteredProducts: Product[] = [];
   categories: Category[] = [];
@@ -30,10 +30,36 @@ export class ShopComponent implements OnInit {
   totalPages = 1;
   itemsPerPage = 9;
   loading = false;
+
+  // Filters & Sorting (server-side)
   searchQuery = '';
   selectedCategoryId: number | null = null;
   priceMin: number | null = null;
   priceMax: number | null = null;
+  minCondition: number | null = null;
+  selectedProvince = '';
+  selectedTransferMethod: number | null = null;
+  hasWarranty = false;
+  sortBy = 'created_at';
+
+  readonly provinces = ['TP.HCM', 'Hà Nội', 'Đà Nẵng'];
+  readonly sortOptions = [
+    { value: 'created_at', label: 'Mới đăng nhất' },
+    { value: 'price_asc', label: 'Giá: Thấp → Cao' },
+    { value: 'price_desc', label: 'Giá: Cao → Thấp' },
+    { value: 'condition_desc', label: 'Độ mới cao nhất' },
+    { value: 'rating', label: 'Đánh giá cao nhất' }
+  ];
+
+  private readonly chipsByCategoryName: Record<string, string[]> = {
+    'Đồ điện tử': ['Laptop', 'iPhone', 'Loa', 'Máy ảnh'],
+    'Đồ gia dụng': ['Tủ lạnh', 'Bếp điện'],
+    'Trang trí': ['Sofa', 'Bể cá'],
+    'Quần áo': ['Áo khoác'],
+    'Phụ kiện': ['Giày', 'Tai nghe'],
+    'Sách cũ': ['Dostoevsky', 'Sách']
+  };
+  private readonly defaultChips = ['Laptop', 'iPhone', 'Áo khoác', 'Giày', 'Tủ lạnh', 'Bếp điện'];
 
   constructor(
     private productService: ProductService,
@@ -44,7 +70,6 @@ export class ShopComponent implements OnInit {
     private router: Router,
     private uiService: UIService
   ) {
-    // Reload data if navigating back to /shop (handles clicking header link again)
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd),
       filter(event => (event as NavigationEnd).urlAfterRedirects === '/shop')
@@ -57,20 +82,39 @@ export class ShopComponent implements OnInit {
     this.initialLoad();
   }
 
+  get quickChips(): string[] {
+    if (!this.selectedCategoryId) return this.defaultChips;
+    const cat = this.categories.find(c => c.category_id === this.selectedCategoryId);
+    return (cat && this.chipsByCategoryName[cat.name]) || this.defaultChips;
+  }
+
+  get hasActiveFilters(): boolean {
+    return !!(
+      this.searchQuery.trim() ||
+      this.selectedCategoryId !== null ||
+      this.priceMin !== null ||
+      this.priceMax !== null ||
+      this.minCondition !== null ||
+      this.selectedProvince ||
+      this.selectedTransferMethod !== null ||
+      this.hasWarranty ||
+      this.sortBy !== 'created_at'
+    );
+  }
+
   private initialLoad() {
     this.loading = true;
     forkJoin({
       categories: this.categoryService.getCategories(),
-      products: this.productService.getProducts({ skip: 0, limit: 1000, sort_by: 'created_at' })
+      products: this.productService.getProducts({ skip: 0, limit: 200, sort_by: this.sortBy })
     }).subscribe({
       next: (result) => {
-        this.categories = result.categories;
-        this.allProducts = result.products.filter(p => {
-          const cat = this.categories.find(c => c.category_id === p.category_id);
-          return cat && !cat.is_deleted;
-        });
-        this.computeCategoryCounts();
-        this.applyFilters();
+        this.categories = result.categories.filter(c => !c.is_deleted);
+        this.computeCategoryCounts(result.products);
+        this.filteredProducts = result.products;
+        this.totalPages = Math.max(1, Math.ceil(this.filteredProducts.length / this.itemsPerPage));
+        this.currentPage = 1;
+        this.updatePageProducts();
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -82,38 +126,39 @@ export class ShopComponent implements OnInit {
     });
   }
 
-  loadCategories() {
-    this.categoryService.getCategories().subscribe({
-      next: (categories) => {
-        this.categories = categories;
+  private computeCategoryCounts(list: Product[]) {
+    this.allProductsCount = list.length;
+    this.categoryCounts = {};
+    for (const product of list) {
+      this.categoryCounts[product.category_id] = (this.categoryCounts[product.category_id] || 0) + 1;
+    }
+  }
+
+  fetchFilteredProducts() {
+    this.loading = true;
+    this.productService.getProducts({
+      skip: 0,
+      limit: 200,
+      category_id: this.selectedCategoryId ?? undefined,
+      search: this.searchQuery.trim() || undefined,
+      min_price: this.priceMin ?? undefined,
+      max_price: this.priceMax ?? undefined,
+      min_condition: this.minCondition ?? undefined,
+      pickup_province: this.selectedProvince || undefined,
+      transfer_method: this.selectedTransferMethod ?? undefined,
+      has_warranty: this.hasWarranty || undefined,
+      sort_by: this.sortBy
+    }).subscribe({
+      next: (list) => {
+        this.filteredProducts = list;
+        this.totalPages = Math.max(1, Math.ceil(this.filteredProducts.length / this.itemsPerPage));
+        this.currentPage = 1;
+        this.updatePageProducts();
+        this.loading = false;
         this.cdr.detectChanges();
       },
       error: (error) => {
-        console.error('Error loading categories:', error);
-        this.uiService.showError('Không thể tải danh sách danh mục.');
-      }
-    });
-  }
-
-  loadProducts() {
-    this.loading = true;
-    // Load all approved products to support filtering and counts
-    this.productService.getProducts({ skip: 0, limit: 1000, sort_by: 'created_at' }).subscribe({
-      next: (products) => {
-        this.allProducts = products;
-        this.computeCategoryCounts();
-        this.applyFilters();
-        this.loading = false;
-        setTimeout(() => {
-          this.cdr.detectChanges();
-        });
-        this.allProducts = products.filter(p => {
-          const cat = this.categories.find(c => c.category_id === p.category_id);
-          return cat && !(cat as any).is_deleted;
-        });
-      },
-      error: (error) => {
-        console.error('Error loading products:', error);
+        console.error('Lỗi lọc sản phẩm:', error);
         this.loading = false;
         this.uiService.showError('Không thể tải danh sách sản phẩm.');
         this.cdr.detectChanges();
@@ -121,58 +166,40 @@ export class ShopComponent implements OnInit {
     });
   }
 
-  computeCategoryCounts() {
-    this.categoryCounts = {};
-    for (const product of this.allProducts) {
-      if (!this.categoryCounts[product.category_id]) {
-        this.categoryCounts[product.category_id] = 0;
-      }
-      this.categoryCounts[product.category_id] += 1;
-    }
-  }
-
-  applyFilters() {
-    const min = this.priceMin ?? 0;
-    const max = this.priceMax ?? Number.MAX_SAFE_INTEGER;
-
-    this.filteredProducts = this.allProducts.filter((product) => {
-      const matchesSearch = this.searchQuery
-        ? product.title.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-        (product.description || '').toLowerCase().includes(this.searchQuery.toLowerCase())
-        : true;
-
-      const matchesCategory = this.selectedCategoryId
-        ? product.category_id === this.selectedCategoryId
-        : true;
-
-      const price = Number(product.price);
-      const matchesPrice = price >= min && price <= max;
-
-      return matchesSearch && matchesCategory && matchesPrice;
-    });
-
-    this.totalPages = Math.max(1, Math.ceil(this.filteredProducts.length / this.itemsPerPage));
-    this.currentPage = 1;
-    this.updatePageProducts();
-  }
-
   updatePageProducts() {
     const start = (this.currentPage - 1) * this.itemsPerPage;
-    const end = start + this.itemsPerPage;
-    this.products = this.filteredProducts.slice(start, end);
+    this.products = this.filteredProducts.slice(start, start + this.itemsPerPage);
   }
 
   onSearch() {
-    this.applyFilters();
+    this.fetchFilteredProducts();
+  }
+
+  applyQuickChip(keyword: string) {
+    this.searchQuery = this.searchQuery.trim().toLowerCase() === keyword.toLowerCase() ? '' : keyword;
+    this.fetchFilteredProducts();
   }
 
   onCategoryChange(categoryId: number | null = null) {
     this.selectedCategoryId = categoryId;
-    this.applyFilters();
+    this.fetchFilteredProducts();
   }
 
-  onPriceFilter() {
-    this.applyFilters();
+  onFilterChange() {
+    this.fetchFilteredProducts();
+  }
+
+  resetFilters() {
+    this.searchQuery = '';
+    this.selectedCategoryId = null;
+    this.priceMin = null;
+    this.priceMax = null;
+    this.minCondition = null;
+    this.selectedProvince = '';
+    this.selectedTransferMethod = null;
+    this.hasWarranty = false;
+    this.sortBy = 'created_at';
+    this.fetchFilteredProducts();
   }
 
   onPageChange(page: number) {
@@ -194,17 +221,13 @@ export class ShopComponent implements OnInit {
 
   getPrimaryImage(product: any): string {
     let path = '';
-    // API trả về field "product_images" (không phải "images")
     const images = product.product_images || product.images || [];
     if (images.length > 0) {
-      // Ưu tiên ảnh is_primary=true, fallback về ảnh đầu tiên
       const primary = images.find((img: any) => img.is_primary) || images[0];
       path = primary.image_url || '';
     } else {
       path = product.image || '';
     }
-
-    // Nếu path không phải URL đầy đủ thì nối với imageBaseUrl từ environment
     if (path && !path.startsWith('http')) {
       const base = environment.imageBaseUrl.replace(/\/$/, '');
       return `${base}${path.startsWith('/') ? '' : '/'}${path}`;
@@ -212,12 +235,9 @@ export class ShopComponent implements OnInit {
     return path;
   }
 
-
   formatPrice(value: number | string): string {
     const price = typeof value === 'string' ? Number(value) : value;
-    if (!Number.isFinite(price)) {
-      return '0 ₫';
-    }
+    if (!Number.isFinite(price)) return '0 ₫';
     return price.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
   }
 
