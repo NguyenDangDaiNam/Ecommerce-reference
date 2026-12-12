@@ -1,13 +1,14 @@
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import func
 from sqlalchemy.orm import Query, Session, joinedload
 
-from app.core.constants import OrderStatus, ProductStatus, ReportStatus
-from app.core.exceptions import BadRequestError, NotFoundError
+from app.core.constants import OrderStatus, ProductStatus, ReportStatus, RoleId
+from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.slug import generate_unique_slug, slugify
 from app.crud.base import CRUDBase
-from app.models import Category, Order, OrderDetail, Product, ProductImage, ProductReport, Review, SearchLog
+from app.models import Category, Order, OrderDetail, Product, ProductImage, ProductQuestion, ProductReport, Review, SearchLog, User
 from app.schemas import ProductReportCreate, ReviewCreate
 
 NEWEST_FIRST = (Product.created_at.desc(), Product.product_id.desc())
@@ -441,6 +442,196 @@ class CRUDProduct(CRUDBase[Product]):
         db.commit()
         db.refresh(report)
         return report
+
+    # ---------- Search Autocomplete, Zero-Result Recovery & Analytics ----------
+
+    def autocomplete(self, db: Session, q: str, limit: int = 8) -> list[dict]:
+        cleaned = (q or "").strip()
+        if not cleaned:
+            return []
+        normalized = slugify(cleaned).replace("-", " ").strip() or cleaned
+        pattern = f"%{normalized}%"
+        norm_title = func.immutable_unaccent(func.lower(Product.title))
+
+        rows = (
+            self._visible(db)
+            .filter(Category.is_active == True)
+            .options(joinedload(Product.category))
+            .filter(norm_title.ilike(pattern) | (func.similarity(norm_title, normalized) > 0.2))
+            .order_by(func.similarity(norm_title, normalized).desc(), *NEWEST_FIRST)
+            .limit(limit)
+            .all()
+        )
+        suggestions = []
+        for p in rows:
+            imgs = p.product_images or []
+            primary = next((i for i in imgs if i.is_primary), imgs[0] if imgs else None)
+            suggestions.append(
+                {
+                    "product_id": p.product_id,
+                    "title": p.title,
+                    "slug": p.slug,
+                    "price": p.price,
+                    "thumbnail_url": primary.image_url if primary else None,
+                    "category_name": p.category.name if p.category else None,
+                }
+            )
+        return suggestions
+
+    def zero_result_recovery(self, db: Session, q: str, limit: int = 6) -> dict:
+        popular_rows = (
+            db.query(
+                func.lower(SearchLog.query_text).label("q"),
+                func.count(SearchLog.search_log_id).label("cnt"),
+            )
+            .filter(SearchLog.result_count > 0)
+            .group_by(func.lower(SearchLog.query_text))
+            .order_by(func.count(SearchLog.search_log_id).desc())
+            .limit(6)
+            .all()
+        )
+        popular_queries = [r.q for r in popular_rows if r.q]
+        if len(popular_queries) < 4:
+            cats = (
+                db.query(Category.name)
+                .filter(Category.is_active == True, Category.is_deleted == False)
+                .order_by(Category.category_id.asc())
+                .limit(6)
+                .all()
+            )
+            for (cname,) in cats:
+                if cname and cname.lower() not in [pq.lower() for pq in popular_queries]:
+                    popular_queries.append(cname)
+                if len(popular_queries) >= 6:
+                    break
+
+        suggested = (
+            self._visible(db)
+            .filter(Category.is_active == True)
+            .order_by(Product.avg_rating.desc(), *NEWEST_FIRST)
+            .limit(limit)
+            .all()
+        )
+        return {
+            "query": (q or "").strip(),
+            "popular_queries": popular_queries,
+            "suggested_products": suggested,
+        }
+
+    def get_search_analytics(self, db: Session, limit: int = 10) -> dict:
+        total_searches = db.query(func.count(SearchLog.search_log_id)).scalar() or 0
+        zero_result_searches = (
+            db.query(func.count(SearchLog.search_log_id)).filter(SearchLog.result_count == 0).scalar() or 0
+        )
+        zero_rate = round((zero_result_searches / total_searches) * 100, 1) if total_searches > 0 else 0.0
+
+        top_rows = (
+            db.query(
+                func.lower(SearchLog.query_text).label("q"),
+                func.count(SearchLog.search_log_id).label("cnt"),
+                func.avg(SearchLog.result_count).label("avg_res"),
+                func.max(SearchLog.created_at).label("last_at"),
+            )
+            .group_by(func.lower(SearchLog.query_text))
+            .order_by(func.count(SearchLog.search_log_id).desc())
+            .limit(limit)
+            .all()
+        )
+        zero_rows = (
+            db.query(
+                func.lower(SearchLog.query_text).label("q"),
+                func.count(SearchLog.search_log_id).label("cnt"),
+                func.avg(SearchLog.result_count).label("avg_res"),
+                func.max(SearchLog.created_at).label("last_at"),
+            )
+            .filter(SearchLog.result_count == 0)
+            .group_by(func.lower(SearchLog.query_text))
+            .order_by(func.count(SearchLog.search_log_id).desc())
+            .limit(limit)
+            .all()
+        )
+
+        def _fmt(rows):
+            return [
+                {
+                    "query_text": r.q,
+                    "search_count": int(r.cnt),
+                    "avg_results": round(float(r.avg_res or 0), 1),
+                    "last_searched_at": r.last_at,
+                }
+                for r in rows
+            ]
+
+        return {
+            "total_searches": int(total_searches),
+            "zero_result_searches": int(zero_result_searches),
+            "zero_result_rate": zero_rate,
+            "top_queries": _fmt(top_rows),
+            "zero_result_queries": _fmt(zero_rows),
+        }
+
+    # ---------- Public Product Q&A ----------
+
+    def list_questions(self, db: Session, product_id: int) -> list[ProductQuestion]:
+        rows = (
+            db.query(ProductQuestion)
+            .options(joinedload(ProductQuestion.asker), joinedload(ProductQuestion.answerer))
+            .filter(ProductQuestion.product_id == product_id, ProductQuestion.is_deleted == False)
+            .order_by(ProductQuestion.created_at.desc(), ProductQuestion.question_id.desc())
+            .all()
+        )
+        for q in rows:
+            q.asker_name = q.asker.full_name if q.asker else None
+            q.answerer_name = q.answerer.full_name if q.answerer else None
+        return rows
+
+    def create_question(self, db: Session, product_id: int, asker_id: int, question_text: str) -> ProductQuestion:
+        product = self.get_by_id(db, product_id)
+        if not product or product.status != ProductStatus.APPROVED:
+            raise NotFoundError("Không tìm thấy sản phẩm.")
+        q = ProductQuestion(
+            product_id=product_id,
+            asker_id=asker_id,
+            question_text=question_text.strip(),
+        )
+        db.add(q)
+        db.commit()
+        db.refresh(q)
+        asker = db.get(User, asker_id)
+        q.asker_name = asker.full_name if asker else None
+        q.answerer_name = None
+        return q
+
+    def answer_question(
+        self, db: Session, product_id: int, question_id: int, answerer: User, answer_text: str
+    ) -> ProductQuestion:
+        product = self.get_by_id(db, product_id)
+        if not product:
+            raise NotFoundError("Không tìm thấy sản phẩm.")
+        if product.seller_id != answerer.user_id and not answerer.has_role(RoleId.ADMIN):
+            raise ForbiddenError("Chỉ người bán sản phẩm hoặc Quản trị viên mới có thể trả lời câu hỏi này.")
+
+        q = (
+            db.query(ProductQuestion)
+            .options(joinedload(ProductQuestion.asker))
+            .filter(
+                ProductQuestion.question_id == question_id,
+                ProductQuestion.product_id == product_id,
+                ProductQuestion.is_deleted == False,
+            )
+            .first()
+        )
+        if not q:
+            raise NotFoundError("Không tìm thấy câu hỏi.")
+
+        q.answer_text = answer_text.strip()
+        q.answered_by = answerer.user_id
+        q.answered_at = datetime.utcnow()
+        db.commit()
+        db.refresh(q)
+        q.asker_name = q.asker.full_name if q.asker else None
+        q.answerer_name = answerer.full_name
+        return q
 
 
 crud_product = CRUDProduct(Product)

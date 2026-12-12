@@ -57,6 +57,8 @@ export class ProductDetailComponent implements OnInit {
       next: (product) => {
         this.product = product;
         this.setImages();
+        this.loadQuestions(product.product_id);
+        this.loadWishlistStatus(product.product_id);
         this.cdr.detectChanges();
       },
       error: (error) => {
@@ -127,6 +129,125 @@ export class ProductDetailComponent implements OnInit {
   userRating: number = 5;
   commentText: string = '';
   visibleReviewCount: number = 5;
+
+  // Wishlist & Public Q&A
+  isWishlisted = false;
+  questions: any[] = [];
+  newQuestionText = '';
+  isSubmittingQuestion = false;
+  answerDrafts: Record<number, string> = {};
+  answeringQuestionId: number | null = null;
+
+  loadQuestions(productId: number): void {
+    this.productService.getQuestions(productId).subscribe({
+      next: (data) => {
+        this.questions = data || [];
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
+  }
+
+  loadWishlistStatus(productId: number): void {
+    if (!this.authService.isLoggedIn()) {
+      this.isWishlisted = false;
+      return;
+    }
+    this.productService.getWishlistIds().subscribe({
+      next: (ids) => {
+        this.isWishlisted = (ids || []).includes(productId);
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
+  }
+
+  toggleWishlist(): void {
+    if (!this.product) return;
+    if (!this.authService.isLoggedIn()) {
+      const modalElement = document.getElementById('loginModal');
+      if (modalElement) {
+        (window as any).bootstrap.Modal.getOrCreateInstance(modalElement).show();
+      }
+      return;
+    }
+    const pid = this.product.product_id;
+    if (this.isWishlisted) {
+      this.productService.removeFromWishlist(pid).subscribe({
+        next: () => {
+          this.isWishlisted = false;
+          this.uiService.showInfo('Đã bỏ khỏi danh sách yêu thích.');
+          this.cdr.detectChanges();
+        },
+        error: () => this.uiService.showError('Không thể cập nhật danh sách yêu thích.')
+      });
+    } else {
+      this.productService.addToWishlist(pid).subscribe({
+        next: () => {
+          this.isWishlisted = true;
+          this.uiService.showSuccess('Đã lưu vào danh sách yêu thích!');
+          this.cdr.detectChanges();
+        },
+        error: () => this.uiService.showError('Không thể lưu vào danh sách yêu thích.')
+      });
+    }
+  }
+
+  canAnswerQuestions(): boolean {
+    return this.isOwnProduct() || this.authService.getUserRole() === 1;
+  }
+
+  submitQuestion(): void {
+    if (!this.product) return;
+    if (!this.authService.isLoggedIn()) {
+      const modalElement = document.getElementById('loginModal');
+      if (modalElement) {
+        (window as any).bootstrap.Modal.getOrCreateInstance(modalElement).show();
+      }
+      return;
+    }
+    const text = this.newQuestionText.trim();
+    if (text.length < 3 || this.isSubmittingQuestion) {
+      this.uiService.showError('Câu hỏi phải có ít nhất 3 ký tự.');
+      return;
+    }
+    this.isSubmittingQuestion = true;
+    this.productService.askQuestion(this.product.product_id, text).subscribe({
+      next: (created) => {
+        this.isSubmittingQuestion = false;
+        this.newQuestionText = '';
+        this.questions = [created, ...this.questions];
+        this.uiService.showSuccess('Đã gửi câu hỏi cho người bán!');
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.isSubmittingQuestion = false;
+        this.uiService.showError(extractErrorMessage(err, 'Không thể gửi câu hỏi.'));
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  submitAnswer(questionId: number): void {
+    if (!this.product) return;
+    const text = (this.answerDrafts[questionId] || '').trim();
+    if (text.length < 2 || this.answeringQuestionId === questionId) return;
+    this.answeringQuestionId = questionId;
+    this.productService.answerQuestion(this.product.product_id, questionId, text).subscribe({
+      next: (updated) => {
+        this.answeringQuestionId = null;
+        this.answerDrafts[questionId] = '';
+        this.questions = this.questions.map(q => (q.question_id === questionId ? updated : q));
+        this.uiService.showSuccess('Đã trả lời câu hỏi của người mua!');
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.answeringQuestionId = null;
+        this.uiService.showError(extractErrorMessage(err, 'Không thể gửi câu trả lời.'));
+        this.cdr.detectChanges();
+      }
+    });
+  }
   
   onVoucherSelect() {
     this.couponCode = this.selectedVoucher;

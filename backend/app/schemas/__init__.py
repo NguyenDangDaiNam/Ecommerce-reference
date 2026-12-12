@@ -9,12 +9,16 @@ from app.schemas.auth import (
 )
 from app.schemas.cart import ShoppingCartItemCreate, ShoppingCartItemResponse, ShoppingCartResponse
 from app.schemas.catalog import (
+    AutocompleteSuggestion,
     CategoryCreate,
     CategoryResponse,
     CategoryUpdate,
     PaginatedProductResponse,
     ProductDetailResponse,
     ProductImageResponse,
+    ProductQuestionAnswer,
+    ProductQuestionCreate,
+    ProductQuestionResponse,
     ProductReportCreate,
     ProductReportResponse,
     ProductResponse,
@@ -23,6 +27,8 @@ from app.schemas.catalog import (
     ReviewCreate,
     ReviewResponse,
     StatusUpdate,
+    WishlistItemResponse,
+    ZeroResultRecoveryResponse,
 )
 from app.schemas.common import Message
 from app.schemas.moderation import (
@@ -31,6 +37,8 @@ from app.schemas.moderation import (
     ModeratorStats,
     ProductApprovalRequest,
     RevenuePoint,
+    SearchAnalyticsResponse,
+    SearchQueryStat,
     SystemFeedbackCreate,
     SystemFeedbackResponse,
     UserBanRequest,
@@ -77,6 +85,7 @@ from app.schemas.user import (
 
 __all__ = [
     "AdminDashboardStats",
+    "AutocompleteSuggestion",
     "CategoryCreate",
     "CategoryResponse",
     "CategoryUpdate",
@@ -112,6 +121,9 @@ __all__ = [
     "ProductApprovalRequest",
     "ProductDetailResponse",
     "ProductImageResponse",
+    "ProductQuestionAnswer",
+    "ProductQuestionCreate",
+    "ProductQuestionResponse",
     "ProductReportCreate",
     "ProductReportResponse",
     "ProductResponse",
@@ -119,6 +131,10 @@ __all__ = [
     "ProductUpdate",
     "ResetPasswordRequest",
     "RevenuePoint",
+    "SearchAnalyticsResponse",
+    "SearchQueryStat",
+    "WishlistItemResponse",
+    "ZeroResultRecoveryResponse",
     "ShoppingCartItemCreate",
     "ShoppingCartItemResponse",
     "ShoppingCartResponse",

@@ -43,6 +43,13 @@ export class ShopComponent implements OnInit {
   hasWarranty = false;
   sortBy = 'created_at';
 
+  // Autocomplete, Zero-Result Recovery & Wishlist
+  autocompleteSuggestions: any[] = [];
+  showAutocomplete = false;
+  private autocompleteTimer: any = null;
+  zeroResultRecovery: { popular_queries: string[]; suggested_products: Product[] } | null = null;
+  wishlistIds = new Set<number>();
+
   readonly provinces = ['TP.HCM', 'Hà Nội', 'Đà Nẵng'];
   readonly sortOptions = [
     { value: 'created_at', label: 'Mới đăng nhất' },
@@ -81,6 +88,53 @@ export class ShopComponent implements OnInit {
 
   ngOnInit() {
     this.initialLoad();
+    this.loadWishlistIds();
+  }
+
+  private loadWishlistIds() {
+    if (!this.authService.isLoggedIn()) {
+      this.wishlistIds.clear();
+      return;
+    }
+    this.productService.getWishlistIds().subscribe({
+      next: (ids) => {
+        this.wishlistIds = new Set(ids || []);
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
+  }
+
+  isWishlisted(productId: number): boolean {
+    return this.wishlistIds.has(productId);
+  }
+
+  toggleWishlist(product: Product, event: Event) {
+    event.stopPropagation();
+    if (!this.authService.isLoggedIn()) {
+      this.openLoginModal();
+      return;
+    }
+    const pid = product.product_id;
+    if (this.wishlistIds.has(pid)) {
+      this.productService.removeFromWishlist(pid).subscribe({
+        next: () => {
+          this.wishlistIds.delete(pid);
+          this.uiService.showInfo('Đã bỏ khỏi danh sách yêu thích.');
+          this.cdr.detectChanges();
+        },
+        error: () => this.uiService.showError('Không thể cập nhật danh sách yêu thích.')
+      });
+    } else {
+      this.productService.addToWishlist(pid).subscribe({
+        next: () => {
+          this.wishlistIds.add(pid);
+          this.uiService.showSuccess('Đã lưu vào danh sách yêu thích!');
+          this.cdr.detectChanges();
+        },
+        error: () => this.uiService.showError('Không thể lưu vào danh sách yêu thích.')
+      });
+    }
   }
 
   get quickChips(): string[] {
@@ -141,6 +195,68 @@ export class ShopComponent implements OnInit {
     this.totalPages = res.total_pages ?? 1;
     this.categoryCounts = res.category_counts || {};
     this.allProductsCount = Object.values(this.categoryCounts).reduce((sum, n) => sum + Number(n || 0), 0);
+    if (this.products.length === 0) {
+      this.loadZeroResultRecovery();
+    } else {
+      this.zeroResultRecovery = null;
+    }
+  }
+
+  private loadZeroResultRecovery() {
+    this.productService.getZeroResultSuggestions(this.searchQuery.trim(), 6).subscribe({
+      next: (res) => {
+        this.zeroResultRecovery = {
+          popular_queries: res.popular_queries || [],
+          suggested_products: res.suggested_products || []
+        };
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
+  }
+
+  onSearchInputChange(value: string) {
+    const q = (value || '').trim();
+    if (this.autocompleteTimer) {
+      clearTimeout(this.autocompleteTimer);
+    }
+    if (q.length < 2) {
+      this.autocompleteSuggestions = [];
+      this.showAutocomplete = false;
+      return;
+    }
+    this.autocompleteTimer = setTimeout(() => {
+      this.productService.autocomplete(q, 6).subscribe({
+        next: (items) => {
+          this.autocompleteSuggestions = items || [];
+          this.showAutocomplete = this.autocompleteSuggestions.length > 0;
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.autocompleteSuggestions = [];
+          this.showAutocomplete = false;
+        }
+      });
+    }, 280);
+  }
+
+  hideAutocompleteSoon() {
+    setTimeout(() => {
+      this.showAutocomplete = false;
+      this.cdr.detectChanges();
+    }, 200);
+  }
+
+  selectSuggestion(item: any) {
+    this.showAutocomplete = false;
+    this.router.navigate(['/shop/product', item.product_id]);
+  }
+
+  getSuggestionThumb(url: string | null): string {
+    if (!url) return 'assets/images/placeholder.png';
+    if (url.startsWith('http')) return url;
+    const base = environment.imageBaseUrl.replace(/\/$/, '');
+    return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
   }
 
   fetchFilteredProducts(page: number = 1) {
@@ -174,6 +290,14 @@ export class ShopComponent implements OnInit {
   }
 
   onSearch() {
+    this.showAutocomplete = false;
+    this.fetchFilteredProducts(1);
+  }
+
+  applySuggestedKeyword(keyword: string) {
+    this.searchQuery = keyword;
+    this.selectedCategoryId = null;
+    this.showAutocomplete = false;
     this.fetchFilteredProducts(1);
   }
 

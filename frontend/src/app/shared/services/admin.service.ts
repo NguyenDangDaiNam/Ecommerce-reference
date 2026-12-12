@@ -146,4 +146,10 @@ export class AdminService {
   expireOverdueOrders(): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/admin/reconciliation/expire-overdue`, {});
   }
+
+  getSearchAnalytics(limit: number = 10): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/admin/search-analytics`, {
+      params: { limit: String(limit) }
+    });
+  }
 }

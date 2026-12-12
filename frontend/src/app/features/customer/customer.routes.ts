@@ -26,5 +26,10 @@ export const customerRoutes: Routes = [
     path: 'my-orders',
     loadComponent: () => import('./my-orders/my-orders').then(m => m.MyOrdersComponent),
     canActivate: [authGuard]
+  },
+  {
+    path: 'wishlist',
+    loadComponent: () => import('./wishlist/wishlist').then(m => m.WishlistComponent),
+    canActivate: [authGuard]
   }
 ];

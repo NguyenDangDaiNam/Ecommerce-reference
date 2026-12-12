@@ -10,16 +10,23 @@ from app.crud.category import crud_category
 from app.crud.product import crud_product
 from app.models import Product, User
 from app.schemas import (
+    AutocompleteSuggestion,
     Message,
     PaginatedProductResponse,
     ProductDetailResponse,
+    ProductImageResponse,
+    ProductQuestionAnswer,
+    ProductQuestionCreate,
+    ProductQuestionResponse,
     ProductReportCreate,
     ProductReportResponse,
     ProductResponse,
+    ProductReviewResponse,
     ProductUpdate,
     ReviewCreate,
     ReviewResponse,
     StatusUpdate,
+    ZeroResultRecoveryResponse,
 )
 from app.services.storage import delete_media, save_image
 
@@ -78,6 +85,26 @@ def list_products(
         sort_by=sort_by,
         user_id=current_user.user_id if current_user else None,
     )
+
+
+@router.get("/autocomplete", response_model=list[AutocompleteSuggestion])
+def autocomplete_products(
+    q: str = Query(..., min_length=1, max_length=120),
+    limit: int = Query(8, ge=1, le=20),
+    db: Session = Depends(get_db),
+):
+    """Vietnamese accent-insensitive & typo-tolerant autocomplete suggestions."""
+    return crud_product.autocomplete(db, q=q, limit=limit)
+
+
+@router.get("/zero-result-suggestions", response_model=ZeroResultRecoveryResponse)
+def get_zero_result_suggestions(
+    q: str = Query("", max_length=120),
+    limit: int = Query(6, ge=1, le=12),
+    db: Session = Depends(get_db),
+):
+    """Recovery suggestions (popular keywords + top listings) when search returns 0 results."""
+    return crud_product.zero_result_recovery(db, q=q, limit=limit)
 
 
 @router.get("/paged", response_model=PaginatedProductResponse)
@@ -313,3 +340,32 @@ def update_product_status(
 ):
     product = _get_or_404(db, product_id)
     return crud_product.moderate(db, product, new_status, moderator.user_id, reject_reason)
+
+
+# ---------- public Q&A ----------
+
+
+@router.get("/{product_id}/questions", response_model=list[ProductQuestionResponse])
+def list_product_questions(product_id: int, db: Session = Depends(get_db)):
+    return crud_product.list_questions(db, product_id)
+
+
+@router.post("/{product_id}/questions", response_model=ProductQuestionResponse, status_code=status.HTTP_201_CREATED)
+def ask_product_question(
+    product_id: int,
+    payload: ProductQuestionCreate,
+    current_user: User = Depends(any_user),
+    db: Session = Depends(get_db),
+):
+    return crud_product.create_question(db, product_id, current_user.user_id, payload.question_text)
+
+
+@router.post("/{product_id}/questions/{question_id}/answer", response_model=ProductQuestionResponse)
+def answer_product_question(
+    product_id: int,
+    question_id: int,
+    payload: ProductQuestionAnswer,
+    current_user: User = Depends(any_user),
+    db: Session = Depends(get_db),
+):
+    return crud_product.answer_question(db, product_id, question_id, current_user, payload.answer_text)

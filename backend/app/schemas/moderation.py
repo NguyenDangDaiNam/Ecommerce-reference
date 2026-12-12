@@ -87,3 +87,18 @@ class RevenuePoint(BaseModel):
     gmv: Decimal
     revenue: Decimal  # seller payout for seller charts, platform fee for admin charts
     orders: int
+
+
+class SearchQueryStat(BaseModel):
+    query_text: str
+    search_count: int
+    avg_results: float
+    last_searched_at: UTCDateTime | None = None
+
+
+class SearchAnalyticsResponse(BaseModel):
+    total_searches: int
+    zero_result_searches: int
+    zero_result_rate: float
+    top_queries: list[SearchQueryStat] = []
+    zero_result_queries: list[SearchQueryStat] = []

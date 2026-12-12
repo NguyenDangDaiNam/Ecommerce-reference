@@ -155,6 +155,14 @@
                 <i class="bi bi-cart-plus-fill fs-5 me-2"></i> Thêm vào giỏ
               </button>
             </ng-container>
+            <button type="button"
+                    class="btn btn-lg rounded-4 py-3 px-4 fw-bold d-flex align-items-center justify-content-center"
+                    [ngClass]="isWishlisted ? 'btn-danger text-white' : 'btn-outline-danger'"
+                    style="border-width: 2px;"
+                    (click)="toggleWishlist()"
+                    [title]="isWishlisted ? 'Bỏ khỏi yêu thích' : 'Lưu vào yêu thích'">
+              <i class="bi fs-5" [ngClass]="isWishlisted ? 'bi-heart-fill' : 'bi-heart'"></i>
+            </button>
           </div>
         </div>
       </div>
@@ -168,6 +176,9 @@
           </li>
           <li class="nav-item ms-2">
             <button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#rev">Đánh giá ({{ getValidReviews().length || 0 }})</button>
+          </li>
+          <li class="nav-item ms-2">
+            <button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#qa">Hỏi &amp; Đáp ({{ questions.length }})</button>
           </li>
         </ul>
         <div class="tab-content p-4">
@@ -237,6 +248,88 @@
                     <i class="bi bi-chat-quote display-1 text-primary mb-3 d-block"></i>
                     <h6 class="fw-bold">Chưa có đánh giá nào</h6>
                     <p class="small text-muted">Hãy là người đầu tiên đánh giá sản phẩm này!</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab Hỏi & Đáp công khai (Q&A) -->
+          <div class="tab-pane fade" id="qa">
+            <div class="row g-4">
+              <div class="col-md-5 border-end border-light pe-md-4">
+                <div class="p-4 bg-light rounded-4 shadow-sm h-100">
+                  <h5 class="fw-bold mb-2 text-dark"><i class="bi bi-question-circle-fill me-2 text-warning"></i>Đặt câu hỏi cho người bán</h5>
+                  <p class="small text-muted mb-3">
+                    Hỏi rõ tình trạng vết xước, phụ kiện đi kèm, thời gian sử dụng hoặc địa điểm xem hàng trực tiếp (O2O).
+                  </p>
+                  <div class="mb-3">
+                    <textarea
+                      class="form-control border-0 shadow-sm"
+                      rows="4"
+                      placeholder="VD: Máy còn hộp và sạc zin không ạ? Pin hiện tại còn bao nhiêu %?"
+                      [(ngModel)]="newQuestionText"></textarea>
+                  </div>
+                  <button
+                    class="btn btn-warning text-dark w-100 rounded-pill fw-bold py-2 shadow-sm"
+                    [disabled]="isSubmittingQuestion || newQuestionText.trim().length < 3"
+                    (click)="submitQuestion()">
+                    <span *ngIf="isSubmittingQuestion" class="spinner-border spinner-border-sm me-1"></span>
+                    GỬI CÂU HỎI CÔNG KHAI
+                  </button>
+                </div>
+              </div>
+
+              <div class="col-md-7 ps-md-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <h5 class="fw-bold text-dark mb-0">Câu hỏi từ người mua</h5>
+                  <span class="badge bg-warning text-dark rounded-pill px-3 py-2">{{ questions.length }} câu hỏi</span>
+                </div>
+
+                <div *ngIf="questions.length === 0" class="text-center py-5 opacity-50">
+                  <i class="bi bi-chat-left-dots display-3 text-warning mb-2 d-block"></i>
+                  <h6 class="fw-bold">Chưa có câu hỏi nào</h6>
+                  <p class="small text-muted">Hãy đặt câu hỏi đầu tiên về món đồ cũ này!</p>
+                </div>
+
+                <div *ngFor="let q of questions" class="p-3 mb-3 bg-light rounded-4 border">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <div class="fw-bold small text-dark">
+                      <i class="bi bi-person-circle me-1 text-primary"></i>{{ q.asker_name || ('Người dùng #' + q.asker_id) }}
+                    </div>
+                    <small class="text-muted">{{ q.created_at | date:'dd/MM/yyyy HH:mm' }}</small>
+                  </div>
+                  <p class="mb-2 text-dark">{{ q.question_text }}</p>
+
+                  <div *ngIf="q.answer_text" class="p-3 bg-white rounded-3 border-start border-4 border-success mt-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <span class="badge bg-success-subtle text-success fw-semibold">
+                        <i class="bi bi-shop me-1"></i>Phản hồi từ {{ q.answerer_name || 'Người bán' }}
+                      </span>
+                      <small class="text-muted" *ngIf="q.answered_at">{{ q.answered_at | date:'dd/MM/yyyy HH:mm' }}</small>
+                    </div>
+                    <p class="mb-0 small text-dark">{{ q.answer_text }}</p>
+                  </div>
+
+                  <div *ngIf="!q.answer_text && canAnswerQuestions()" class="mt-2">
+                    <div class="input-group input-group-sm">
+                      <input
+                        type="text"
+                        class="form-control"
+                        placeholder="Nhập câu trả lời của người bán..."
+                        [(ngModel)]="answerDrafts[q.question_id]"
+                        (keyup.enter)="submitAnswer(q.question_id)">
+                      <button
+                        class="btn btn-success fw-bold"
+                        [disabled]="answeringQuestionId === q.question_id || !(answerDrafts[q.question_id] || '').trim()"
+                        (click)="submitAnswer(q.question_id)">
+                        Trả lời
+                      </button>
+                    </div>
+                  </div>
+
+                  <div *ngIf="!q.answer_text && !canAnswerQuestions()" class="small text-muted fst-italic">
+                    Đang chờ người bán phản hồi...
                   </div>
                 </div>
               </div>

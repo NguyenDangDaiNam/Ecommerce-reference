@@ -6,12 +6,14 @@ from app.core.constants import PaymentStatus, RoleId
 from app.crud.admin import crud_admin
 from app.crud.moderator import crud_moderator
 from app.crud.order import crud_order
+from app.crud.product import crud_product
 from app.models import User, Voucher
 from app.schemas import (
     AdminDashboardStats,
     ManualReconcileRequest,
     ReconciliationDashboardResponse,
     RevenuePoint,
+    SearchAnalyticsResponse,
     SystemFeedbackResponse,
     UserCreate,
     UserLockRequest,
@@ -49,6 +51,16 @@ def get_revenue_chart(
 ):
     """GMV and platform fees per month (current year) or per day (current month)."""
     return crud_admin.get_revenue_series(db, view)
+
+
+@router.get("/search-analytics", response_model=SearchAnalyticsResponse)
+def get_search_analytics(
+    limit: int = Query(10, ge=1, le=50),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Top search keywords and zero-result queries from search_log."""
+    return crud_product.get_search_analytics(db, limit=limit)
 
 
 # ---------- feedback ----------

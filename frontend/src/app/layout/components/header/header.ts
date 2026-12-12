@@ -66,6 +66,20 @@ import { CartItem } from '../../../core/services/cart.service';
                 </li>
 
                 <li>
+                  <a class="dropdown-item py-2 rounded-3" routerLink="/customer/wishlist">
+                    <div class="d-flex align-items-center">
+                      <div class="icon-box bg-danger-subtle text-danger rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 35px; height: 35px;">
+                        <i class="bi bi-heart-fill"></i>
+                      </div>
+                      <div>
+                        <div class="fw-bold small">Sản phẩm yêu thích</div>
+                        <div class="text-muted smaller">Danh sách đồ cũ bạn đã lưu</div>
+                      </div>
+                    </div>
+                  </a>
+                </li>
+
+                <li>
                   <a class="dropdown-item py-2 rounded-3" routerLink="/customer/profile">
                     <div class="d-flex align-items-center">
                       <div class="icon-box bg-success-subtle text-success rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 35px; height: 35px;">

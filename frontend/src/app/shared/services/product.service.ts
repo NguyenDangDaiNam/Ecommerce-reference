@@ -175,4 +175,48 @@ export class ProductService {
       { params: { dismiss: String(dismiss) } }
     );
   }
+
+  autocomplete(q: string, limit: number = 8): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/autocomplete`, {
+      params: { q, limit: String(limit) }
+    });
+  }
+
+  getZeroResultSuggestions(q: string = '', limit: number = 6): Observable<{
+    query: string;
+    popular_queries: string[];
+    suggested_products: Product[];
+  }> {
+    return this.http.get<any>(`${this.apiUrl}/zero-result-suggestions`, {
+      params: { q, limit: String(limit) }
+    });
+  }
+
+  getQuestions(productId: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/${productId}/questions`);
+  }
+
+  askQuestion(productId: number, question_text: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/${productId}/questions`, { question_text });
+  }
+
+  answerQuestion(productId: number, questionId: number, answer_text: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/${productId}/questions/${questionId}/answer`, { answer_text });
+  }
+
+  getWishlistIds(): Observable<number[]> {
+    return this.http.get<number[]>(`${environment.apiUrl}/users/me/wishlist/ids`);
+  }
+
+  getWishlist(): Observable<any[]> {
+    return this.http.get<any[]>(`${environment.apiUrl}/users/me/wishlist`);
+  }
+
+  addToWishlist(productId: number): Observable<any> {
+    return this.http.post<any>(`${environment.apiUrl}/users/me/wishlist/${productId}`, {});
+  }
+
+  removeFromWishlist(productId: number): Observable<void> {
+    return this.http.delete<void>(`${environment.apiUrl}/users/me/wishlist/${productId}`);
+  }
 }

@@ -25,6 +25,13 @@ export class AdminDashboardComponent implements OnInit, AfterViewInit {
     platform_revenue: 0
   };
   isLoading = true;
+  searchAnalytics: any = {
+    total_searches: 0,
+    zero_result_searches: 0,
+    zero_result_rate: 0,
+    top_queries: [],
+    zero_result_queries: []
+  };
 
   chartView: 'year' | 'month' = 'year';
   chartInstance: any;
@@ -60,6 +67,17 @@ export class AdminDashboardComponent implements OnInit, AfterViewInit {
     if (this.adminChart) {
       this.loadChart();
     }
+    this.loadSearchAnalytics();
+  }
+
+  loadSearchAnalytics() {
+    this.adminService.getSearchAnalytics(8).subscribe({
+      next: (data) => {
+        this.searchAnalytics = data || this.searchAnalytics;
+        this.cdr.detectChanges();
+      },
+      error: (err) => console.error('Error loading search analytics:', err)
+    });
   }
 
   switchChartView(view: 'year' | 'month') {

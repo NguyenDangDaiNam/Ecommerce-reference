@@ -108,9 +108,9 @@
 
       <!-- Main content -->
       <main class="col-lg-9">
-        <!-- Search bar -->
+        <!-- Search bar with Autocomplete -->
         <div class="row mb-3">
-          <div class="col-12">
+          <div class="col-12 position-relative">
             <div class="input-group input-group-lg shadow-sm">
               <span class="input-group-text bg-white border-end-0">
                 <i class="bi bi-search"></i>
@@ -118,10 +118,31 @@
               <label for="shop-searchquery" class="visually-hidden">Tìm kiếm sản phẩm...</label>
               <input id="shop-searchquery" type="text" class="form-control border-start-0"
                      placeholder="Tìm không dấu (VD: ao khoac, dien thoai, laptop...)"
+                     autocomplete="off"
                      [(ngModel)]="searchQuery"
+                     (ngModelChange)="onSearchInputChange($event)"
+                     (focus)="showAutocomplete = autocompleteSuggestions.length > 0"
+                     (blur)="hideAutocompleteSoon()"
                      (keyup.enter)="onSearch()" />
               <button class="btn btn-primary" type="button" (click)="onSearch()">
                 Tìm kiếm
+              </button>
+            </div>
+
+            <!-- Autocomplete Dropdown -->
+            <div *ngIf="showAutocomplete && autocompleteSuggestions.length > 0"
+                 class="position-absolute start-0 end-0 bg-white border rounded-3 shadow-lg mt-1 overflow-hidden"
+                 style="z-index: 1020; max-height: 360px; overflow-y: auto;">
+              <button *ngFor="let s of autocompleteSuggestions"
+                      type="button"
+                      class="w-100 btn btn-light bg-white border-0 border-bottom rounded-0 text-start px-3 py-2 d-flex align-items-center gap-3"
+                      (mousedown)="selectSuggestion(s)">
+                <img [src]="getSuggestionThumb(s.thumbnail_url)" [alt]="s.title" class="rounded border" style="width: 44px; height: 44px; object-fit: cover;">
+                <div class="flex-grow-1 overflow-hidden">
+                  <div class="fw-semibold text-dark text-truncate">{{ s.title }}</div>
+                  <div class="small text-muted">{{ s.category_name || 'Đồ cũ' }}</div>
+                </div>
+                <div class="fw-bold text-success text-nowrap">{{ formatPrice(s.price) }}</div>
               </button>
             </div>
           </div>
@@ -175,6 +196,15 @@
                 <span *ngIf="product.condition_rating" class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-2" style="z-index: 2;">
                   Mới {{ product.condition_rating }}/10
                 </span>
+                <button
+                  type="button"
+                  class="btn btn-light btn-sm rounded-circle shadow-sm position-absolute bottom-0 end-0 m-2"
+                  style="z-index: 3; width: 34px; height: 34px;"
+                  (click)="toggleWishlist(product, $event)"
+                  [title]="isWishlisted(product.product_id) ? 'Bỏ yêu thích' : 'Lưu yêu thích'"
+                  aria-label="Yêu thích">
+                  <i class="bi" [ngClass]="isWishlisted(product.product_id) ? 'bi-heart-fill text-danger' : 'bi-heart text-dark'"></i>
+                </button>
                 <div class="card-img-overlay d-flex align-items-center justify-content-center opacity-0 hover-overlay">
                   <button class="btn btn-outline-light btn-lg" [routerLink]="['/shop/product', product.product_id]">
                     <i class="bi bi-eye"></i> Chi tiết
@@ -224,14 +254,43 @@
           </div>
         </div>
 
-        <!-- No Products -->
-        <div *ngIf="!loading && products.length === 0" class="text-center py-5 bg-white rounded-4 border shadow-sm">
-          <i class="bi bi-search display-1 text-muted"></i>
-          <h4 class="mt-3">Không tìm thấy sản phẩm phù hợp</h4>
-          <p class="text-muted">Thử bỏ bớt bộ lọc hoặc chọn một từ khóa gợi ý bên trên.</p>
-          <button *ngIf="hasActiveFilters" class="btn btn-outline-primary rounded-pill px-4" (click)="resetFilters()">
-            Xóa tất cả bộ lọc
-          </button>
+        <!-- No Products + Zero-Result Recovery -->
+        <div *ngIf="!loading && products.length === 0" class="p-4 p-md-5 bg-white rounded-4 border shadow-sm">
+          <div class="text-center mb-4">
+            <i class="bi bi-search display-3 text-muted"></i>
+            <h4 class="mt-3 fw-bold">Không tìm thấy sản phẩm phù hợp<span *ngIf="searchQuery.trim()"> cho "{{ searchQuery }}"</span></h4>
+            <p class="text-muted mb-3">Thử kiểm tra lại chính tả, bỏ bớt bộ lọc hoặc chọn một từ khóa phổ biến bên dưới.</p>
+            <button *ngIf="hasActiveFilters" class="btn btn-outline-primary rounded-pill px-4" (click)="resetFilters()">
+              Xóa tất cả bộ lọc
+            </button>
+          </div>
+
+          <div *ngIf="zeroResultRecovery?.popular_queries?.length" class="mb-4 text-center">
+            <div class="small fw-bold text-muted text-uppercase mb-2">Từ khóa phổ biến gợi ý</div>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+              <button *ngFor="let kw of zeroResultRecovery!.popular_queries"
+                      type="button"
+                      class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3"
+                      (click)="applySuggestedKeyword(kw)">
+                <i class="bi bi-fire text-danger me-1"></i>{{ kw }}
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="zeroResultRecovery?.suggested_products?.length">
+            <h6 class="fw-bold mb-3"><i class="bi bi-stars text-warning me-1"></i>Sản phẩm nổi bật gợi ý cho bạn</h6>
+            <div class="row g-3">
+              <div *ngFor="let sp of zeroResultRecovery!.suggested_products" class="col-md-4 col-sm-6">
+                <a [routerLink]="['/shop/product', sp.product_id]" class="card h-100 text-decoration-none text-dark border shadow-sm">
+                  <img [src]="getPrimaryImage(sp)" [alt]="sp.title" class="card-img-top" style="height: 150px; object-fit: cover;">
+                  <div class="card-body p-3">
+                    <div class="fw-semibold text-truncate mb-1">{{ sp.title }}</div>
+                    <div class="fw-bold text-success">{{ formatPrice(sp.price) }}</div>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Pagination -->

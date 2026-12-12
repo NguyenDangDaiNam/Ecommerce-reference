@@ -182,4 +182,82 @@
       </div>
     </div>
   </div>
+
+  <!-- Search Analytics (Search Failure Clinic - Ch5) -->
+  <div class="card border-0 shadow-sm mt-4">
+    <div class="card-body p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 border-bottom pb-3">
+        <div>
+          <h5 class="fw-bold text-dark mb-1">
+            <i class="bi bi-search-heart me-2 text-primary"></i>Phân tích Tìm kiếm (Search Failure Clinic)
+          </h5>
+          <p class="text-muted small mb-0">Thống kê từ khóa phổ biến và từ khóa 0 kết quả để tối ưu nguồn hàng &amp; tìm kiếm.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <span class="badge bg-primary-subtle text-primary fs-6 px-3 py-2">
+            Tổng tìm kiếm: {{ searchAnalytics.total_searches }}
+          </span>
+          <span class="badge bg-danger-subtle text-danger fs-6 px-3 py-2">
+            0 kết quả: {{ searchAnalytics.zero_result_searches }} ({{ searchAnalytics.zero_result_rate }}%)
+          </span>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-md-6">
+          <h6 class="fw-bold text-dark small text-uppercase mb-2">
+            <i class="bi bi-fire text-warning me-1"></i>Top từ khóa được tìm nhiều nhất
+          </h6>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Từ khóa</th>
+                  <th class="text-center">Lượt tìm</th>
+                  <th class="text-end">TB kết quả</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngIf="!searchAnalytics.top_queries?.length">
+                  <td colspan="3" class="text-center text-muted py-3 small">Chưa có dữ liệu tìm kiếm.</td>
+                </tr>
+                <tr *ngFor="let q of searchAnalytics.top_queries">
+                  <td class="fw-medium">{{ q.query_text }}</td>
+                  <td class="text-center"><span class="badge bg-primary rounded-pill">{{ q.search_count }}</span></td>
+                  <td class="text-end small text-muted">{{ q.avg_results }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <h6 class="fw-bold text-danger small text-uppercase mb-2">
+            <i class="bi bi-exclamation-circle-fill me-1"></i>Từ khóa 0 kết quả (Cần bổ sung hàng / từ đồng nghĩa)
+          </h6>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Từ khóa</th>
+                  <th class="text-center">Số lần gặp 0 KQ</th>
+                  <th class="text-end">Gần nhất</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngIf="!searchAnalytics.zero_result_queries?.length">
+                  <td colspan="3" class="text-center text-muted py-3 small">Không có từ khóa 0 kết quả nào.</td>
+                </tr>
+                <tr *ngFor="let q of searchAnalytics.zero_result_queries">
+                  <td class="fw-medium text-danger">{{ q.query_text }}</td>
+                  <td class="text-center"><span class="badge bg-danger rounded-pill">{{ q.search_count }}</span></td>
+                  <td class="text-end small text-muted">{{ q.last_searched_at | date:'dd/MM HH:mm' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>

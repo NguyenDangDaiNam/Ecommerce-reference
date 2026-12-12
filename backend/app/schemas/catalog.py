@@ -190,3 +190,55 @@ class PaginatedProductResponse(BaseModel):
     page_size: int
     total_pages: int
     category_counts: dict[int, int] = {}
+
+
+# ---------- Search Autocomplete & Zero-Result Recovery ----------
+
+
+class AutocompleteSuggestion(BaseModel):
+    product_id: int
+    title: str
+    slug: str | None = None
+    price: Decimal
+    thumbnail_url: str | None = None
+    category_name: str | None = None
+
+
+class ZeroResultRecoveryResponse(BaseModel):
+    query: str
+    popular_queries: list[str] = []
+    suggested_products: list[ProductResponse] = []
+
+
+# ---------- Product Q&A ----------
+
+
+class ProductQuestionCreate(BaseModel):
+    question_text: str = Field(..., min_length=3, max_length=1000)
+
+
+class ProductQuestionAnswer(BaseModel):
+    answer_text: str = Field(..., min_length=2, max_length=1500)
+
+
+class ProductQuestionResponse(ORMModel):
+    question_id: int
+    product_id: int
+    asker_id: int
+    asker_name: str | None = None
+    question_text: str
+    answer_text: str | None = None
+    answered_by: int | None = None
+    answerer_name: str | None = None
+    answered_at: UTCDateTime | None = None
+    created_at: UTCDateTime
+
+
+# ---------- Wishlist ----------
+
+
+class WishlistItemResponse(ORMModel):
+    wishlist_id: int
+    product_id: int
+    created_at: UTCDateTime
+    product: ProductResponse

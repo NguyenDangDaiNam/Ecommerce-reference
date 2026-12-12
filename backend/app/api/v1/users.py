@@ -6,7 +6,7 @@ from app.api.deps import get_current_admin, get_current_user, get_db
 from app.core.constants import OrderStatus, ProductStatus, RoleId
 from app.crud.stats import revenue_series
 from app.crud.user import crud_user
-from app.models import ContactInfo, Order, Product, Review, User
+from app.models import ContactInfo, Order, Product, Review, User, Wishlist
 from app.schemas import (
     ChangePasswordRequest,
     ContactInfoCreate,
@@ -16,6 +16,7 @@ from app.schemas import (
     UserDetailResponse,
     UserResponse,
     UserUpdate,
+    WishlistItemResponse,
 )
 from app.services.storage import save_image
 
@@ -130,6 +131,63 @@ def delete_contact(contact_id: int, current_user: User = Depends(get_current_use
     contact = _get_own_contact(db, current_user.user_id, contact_id)
     contact.is_deleted = True
     db.commit()
+
+
+# ---------- wishlist ----------
+
+
+@router.get("/me/wishlist/ids", response_model=list[int])
+def get_my_wishlist_ids(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = (
+        db.query(Wishlist.product_id)
+        .join(Product, Wishlist.product_id == Product.product_id)
+        .filter(Wishlist.user_id == current_user.user_id, Product.is_deleted == False)
+        .all()
+    )
+    return [int(pid) for (pid,) in rows]
+
+
+@router.get("/me/wishlist", response_model=list[WishlistItemResponse])
+def get_my_wishlist(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from sqlalchemy.orm import joinedload
+
+    return (
+        db.query(Wishlist)
+        .join(Product, Wishlist.product_id == Product.product_id)
+        .options(joinedload(Wishlist.product).joinedload(Product.product_images))
+        .filter(Wishlist.user_id == current_user.user_id, Product.is_deleted == False)
+        .order_by(Wishlist.created_at.desc(), Wishlist.wishlist_id.desc())
+        .all()
+    )
+
+
+@router.post("/me/wishlist/{product_id}", response_model=Message, status_code=status.HTTP_201_CREATED)
+def add_to_wishlist(product_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    product = db.query(Product).filter(Product.product_id == product_id, Product.is_deleted == False).first()
+    if not product:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy sản phẩm.")
+    existing = (
+        db.query(Wishlist)
+        .filter(Wishlist.user_id == current_user.user_id, Wishlist.product_id == product_id)
+        .first()
+    )
+    if existing:
+        return Message(message="Sản phẩm đã có trong danh sách yêu thích.")
+    db.add(Wishlist(user_id=current_user.user_id, product_id=product_id))
+    db.commit()
+    return Message(message="Đã lưu vào danh sách yêu thích.")
+
+
+@router.delete("/me/wishlist/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_from_wishlist(product_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    item = (
+        db.query(Wishlist)
+        .filter(Wishlist.user_id == current_user.user_id, Wishlist.product_id == product_id)
+        .first()
+    )
+    if item:
+        db.delete(item)
+        db.commit()
 
 
 # ---------- seller dashboard ----------
