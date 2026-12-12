@@ -79,5 +79,13 @@ class PaymentMethodId(IntEnum):
 PLATFORM_FEE_RATE = Decimal("0.05")
 PAYMENT_TIMEOUT_MINUTES = 15
 
+DEFAULT_TRUST_SCORE = Decimal("100.0")
+MIN_COD_TRUST_SCORE = Decimal("50.0")
+TRUST_REWARD_ORDER_COMPLETED = Decimal("2.0")
+TRUST_PENALTY_PRODUCT_REMOVAL = Decimal("10.0")
+TRUST_PENALTY_REVIEW_REMOVAL = Decimal("5.0")
+TRUST_PENALTY_DISPUTE_REFUND = Decimal("15.0")
+FRAUD_COOLDOWN_SECONDS = 60
+
 # Legacy constant kept only for backward compatibility if referenced
 REPORT_RATING = 0

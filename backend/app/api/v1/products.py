@@ -11,6 +11,7 @@ from app.crud.product import crud_product
 from app.models import Product, User
 from app.schemas import (
     Message,
+    PaginatedProductResponse,
     ProductDetailResponse,
     ProductReportCreate,
     ProductReportResponse,
@@ -52,6 +53,7 @@ def list_products(
     min_price: Decimal | None = Query(None, ge=0),
     max_price: Decimal | None = Query(None, ge=0),
     min_condition: int | None = Query(None, ge=1, le=10),
+    min_rating: Decimal | None = Query(None, ge=0, le=5),
     pickup_province: str | None = Query(None),
     transfer_method: int | None = Query(None, ge=1, le=2),
     has_warranty: bool = Query(False),
@@ -69,6 +71,43 @@ def list_products(
         min_price=min_price,
         max_price=max_price,
         min_condition=min_condition,
+        min_rating=min_rating,
+        pickup_province=pickup_province,
+        transfer_method=transfer_method,
+        has_warranty=has_warranty,
+        sort_by=sort_by,
+        user_id=current_user.user_id if current_user else None,
+    )
+
+
+@router.get("/paged", response_model=PaginatedProductResponse)
+def list_products_paged(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(9, ge=1, le=100),
+    category_id: int | None = Query(None),
+    search: str | None = Query(None),
+    min_price: Decimal | None = Query(None, ge=0),
+    max_price: Decimal | None = Query(None, ge=0),
+    min_condition: int | None = Query(None, ge=1, le=10),
+    min_rating: Decimal | None = Query(None, ge=0, le=5),
+    pickup_province: str | None = Query(None),
+    transfer_method: int | None = Query(None, ge=1, le=2),
+    has_warranty: bool = Query(False),
+    sort_by: str = Query("created_at", pattern="^(created_at|price|price_asc|price_desc|condition_desc|rating)$"),
+    current_user: User | None = Depends(get_current_user_optional),
+    db: Session = Depends(get_db),
+):
+    """Server-side paginated catalogue response (`items`, `total`, `total_pages`, `category_counts`)."""
+    return crud_product.list_filtered_paginated(
+        db,
+        page=page,
+        page_size=page_size,
+        category_id=category_id,
+        search=search,
+        min_price=min_price,
+        max_price=max_price,
+        min_condition=min_condition,
+        min_rating=min_rating,
         pickup_province=pickup_province,
         transfer_method=transfer_method,
         has_warranty=has_warranty,

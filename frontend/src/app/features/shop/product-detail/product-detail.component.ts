@@ -240,6 +240,18 @@ export class ProductDetailComponent implements OnInit {
     return [1, 2, 3, 4, 5].map(i => (avg >= i ? 'full' : avg >= i - 0.5 ? 'half' : 'empty'));
   }
 
+  estimatedShippingText(): string {
+    if (!this.product) return '';
+    if (this.product.transfer_method === 2) {
+      return 'Miễn phí (Gặp mặt kiểm hàng O2O)';
+    }
+    const weight = Number(this.product.weight_grams || 500);
+    const extraSteps = Math.ceil(Math.max(0, weight - 1000) / 500);
+    const sameProv = Math.min(20000 + extraSteps * 5000, 150000);
+    const interProv = Math.min(35000 + extraSteps * 5000, 150000);
+    return `Nội tỉnh ${sameProv.toLocaleString('vi-VN')}đ · Liên tỉnh ${interProv.toLocaleString('vi-VN')}đ`;
+  }
+
   get currentUserId(): number | null {
     return this.authService.currentUser()?.user_id ?? null;
   }

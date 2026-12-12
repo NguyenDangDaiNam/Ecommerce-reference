@@ -48,34 +48,50 @@ class CRUDProduct(CRUDBase[Product]):
             .first()
         )
 
-    def list_filtered(
+    @staticmethod
+    def _expand_category_ids(db: Session, category_id: int) -> list[int]:
+        """Return `category_id` together with all non-deleted descendant category IDs."""
+        collected = [category_id]
+        frontier = [category_id]
+        while frontier:
+            children = (
+                db.query(Category.category_id)
+                .filter(Category.parent_id.in_(frontier), Category.is_deleted == False)
+                .all()
+            )
+            next_level = [cid for (cid,) in children if cid not in collected]
+            collected.extend(next_level)
+            frontier = next_level
+        return collected
+
+    def _build_filtered_query(
         self,
         db: Session,
         *,
-        skip: int = 0,
-        limit: int = 100,
         category_id: int | None = None,
         search: str | None = None,
         min_price: Decimal | None = None,
         max_price: Decimal | None = None,
         min_condition: int | None = None,
+        min_rating: Decimal | None = None,
         pickup_province: str | None = None,
         transfer_method: int | None = None,
         has_warranty: bool = False,
         sort_by: str = "created_at",
-        user_id: int | None = None,
-    ) -> list[Product]:
-        """Unified server-side catalogue filter & sort for second-hand goods."""
+    ) -> tuple[Query, tuple]:
         query = self._visible(db).filter(Category.is_active == True)
 
         if category_id is not None:
-            query = query.filter(Product.category_id == category_id)
+            cat_ids = self._expand_category_ids(db, category_id)
+            query = query.filter(Product.category_id.in_(cat_ids))
         if min_price is not None:
             query = query.filter(Product.price >= min_price)
         if max_price is not None:
             query = query.filter(Product.price <= max_price)
         if min_condition is not None:
             query = query.filter(Product.condition_rating >= min_condition)
+        if min_rating is not None:
+            query = query.filter(Product.avg_rating >= min_rating)
         if pickup_province and pickup_province.strip():
             norm_prov = slugify(pickup_province).replace("-", " ").strip()
             query = query.filter(
@@ -96,17 +112,114 @@ class CRUDProduct(CRUDBase[Product]):
                 | norm_desc.ilike(pattern)
                 | (func.similarity(norm_title, normalized_query) > 0.2)
             )
-            if sort_by == "created_at":
-                order_clause = (func.similarity(norm_title, normalized_query).desc(), *NEWEST_FIRST)
-            else:
-                order_clause = SORT_COLUMNS.get(sort_by, NEWEST_FIRST)
-            results = query.order_by(*order_clause).offset(skip).limit(limit).all()
+            order_clause = (
+                (func.similarity(norm_title, normalized_query).desc(), *NEWEST_FIRST)
+                if sort_by == "created_at"
+                else SORT_COLUMNS.get(sort_by, NEWEST_FIRST)
+            )
+            return query, order_clause
+
+        return query, SORT_COLUMNS.get(sort_by, NEWEST_FIRST)
+
+    def get_category_counts(self, db: Session) -> dict[int, int]:
+        rows = (
+            db.query(Product.category_id, func.count(Product.product_id))
+            .join(Category, Product.category_id == Category.category_id)
+            .filter(
+                Product.status == ProductStatus.APPROVED,
+                Product.is_deleted == False,
+                Category.is_deleted == False,
+                Category.is_active == True,
+            )
+            .group_by(Product.category_id)
+            .all()
+        )
+        return {int(cid): int(cnt) for cid, cnt in rows}
+
+    def list_filtered(
+        self,
+        db: Session,
+        *,
+        skip: int = 0,
+        limit: int = 100,
+        category_id: int | None = None,
+        search: str | None = None,
+        min_price: Decimal | None = None,
+        max_price: Decimal | None = None,
+        min_condition: int | None = None,
+        min_rating: Decimal | None = None,
+        pickup_province: str | None = None,
+        transfer_method: int | None = None,
+        has_warranty: bool = False,
+        sort_by: str = "created_at",
+        user_id: int | None = None,
+    ) -> list[Product]:
+        """Unified server-side catalogue filter & sort for second-hand goods."""
+        query, order_clause = self._build_filtered_query(
+            db,
+            category_id=category_id,
+            search=search,
+            min_price=min_price,
+            max_price=max_price,
+            min_condition=min_condition,
+            min_rating=min_rating,
+            pickup_province=pickup_province,
+            transfer_method=transfer_method,
+            has_warranty=has_warranty,
+            sort_by=sort_by,
+        )
+        results = query.order_by(*order_clause).offset(skip).limit(limit).all()
+        if search and search.strip():
             db.add(SearchLog(user_id=user_id, query_text=search.strip()[:255], result_count=len(results)))
             db.commit()
-            return results
+        return results
 
-        order_clause = SORT_COLUMNS.get(sort_by, NEWEST_FIRST)
-        return query.order_by(*order_clause).offset(skip).limit(limit).all()
+    def list_filtered_paginated(
+        self,
+        db: Session,
+        *,
+        page: int = 1,
+        page_size: int = 9,
+        category_id: int | None = None,
+        search: str | None = None,
+        min_price: Decimal | None = None,
+        max_price: Decimal | None = None,
+        min_condition: int | None = None,
+        min_rating: Decimal | None = None,
+        pickup_province: str | None = None,
+        transfer_method: int | None = None,
+        has_warranty: bool = False,
+        sort_by: str = "created_at",
+        user_id: int | None = None,
+    ) -> dict:
+        query, order_clause = self._build_filtered_query(
+            db,
+            category_id=category_id,
+            search=search,
+            min_price=min_price,
+            max_price=max_price,
+            min_condition=min_condition,
+            min_rating=min_rating,
+            pickup_province=pickup_province,
+            transfer_method=transfer_method,
+            has_warranty=has_warranty,
+            sort_by=sort_by,
+        )
+        total = query.order_by(None).count()
+        total_pages = max(1, (total + page_size - 1) // page_size)
+        safe_page = min(page, total_pages)
+        items = query.order_by(*order_clause).offset((safe_page - 1) * page_size).limit(page_size).all()
+        if search and search.strip():
+            db.add(SearchLog(user_id=user_id, query_text=search.strip()[:255], result_count=total))
+            db.commit()
+        return {
+            "items": items,
+            "total": total,
+            "page": safe_page,
+            "page_size": page_size,
+            "total_pages": total_pages,
+            "category_counts": self.get_category_counts(db),
+        }
 
     def get_approved(self, db: Session, skip: int = 0, limit: int = 100, order_by: str = "created_at") -> list[Product]:
         return (

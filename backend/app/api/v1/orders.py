@@ -25,7 +25,7 @@ from app.schemas import (
     VoucherCheckResponse,
 )
 from app.services import paypal
-from app.services.fraud_detection import score_transaction
+from app.services.fraud_detection import issue_fraud_challenge, score_transaction, verify_fraud_challenge
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -285,7 +285,9 @@ def delete_order(order_id: int, admin: User = Depends(get_current_admin), db: Se
 @router.post("/create-paypal-order")
 async def create_paypal_order(
     order_in: OrderCreate,
-    bypass_fraud: bool = Query(False, description="Set by the client after the 60s cool-down + re-verification"),
+    fraud_token: str | None = Query(
+        None, description="Server-signed challenge token returned by a previous 429 response after cooldown"
+    ),
     current_user: User = Depends(customer),
     db: Session = Depends(get_db),
 ):
@@ -302,11 +304,20 @@ async def create_paypal_order(
     if risk.is_fraud:
         logger.warning("Checkout blocked by fraud check", extra={"user_id": current_user.user_id, "score": risk.score})
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Giao dịch bị từ chối do rủi ro quá cao.")
-    if risk.is_suspicious and not bypass_fraud:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail={"message": "Phát hiện hành vi bất thường. Vui lòng xác thực lại sau 60 giây.", "retry_after": 60},
-        )
+    if risk.is_suspicious:
+        valid, retry_after, reason = verify_fraud_challenge(fraud_token, current_user.user_id, estimate)
+        if not valid:
+            token_to_return = fraud_token if reason == "cooldown_active" else None
+            if token_to_return is None:
+                token_to_return, retry_after = issue_fraud_challenge(current_user.user_id, estimate)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={
+                    "message": f"Phát hiện hành vi bất thường. Vui lòng xác thực lại sau {retry_after} giây.",
+                    "retry_after": retry_after,
+                    "fraud_token": token_to_return,
+                },
+            )
 
     # A voucher changes the amount, so only voucher-less retries may reuse a recent pending order.
     order = None

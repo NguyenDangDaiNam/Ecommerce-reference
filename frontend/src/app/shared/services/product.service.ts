@@ -22,6 +22,7 @@ export class ProductService {
     min_price?: number;
     max_price?: number;
     min_condition?: number;
+    min_rating?: number;
     pickup_province?: string;
     transfer_method?: number;
     has_warranty?: boolean;
@@ -37,6 +38,7 @@ export class ProductService {
       if (params.min_price !== undefined) httpParams = httpParams.set('min_price', params.min_price.toString());
       if (params.max_price !== undefined) httpParams = httpParams.set('max_price', params.max_price.toString());
       if (params.min_condition !== undefined) httpParams = httpParams.set('min_condition', params.min_condition.toString());
+      if (params.min_rating !== undefined) httpParams = httpParams.set('min_rating', params.min_rating.toString());
       if (params.pickup_province) httpParams = httpParams.set('pickup_province', params.pickup_province);
       if (params.transfer_method !== undefined) httpParams = httpParams.set('transfer_method', params.transfer_method.toString());
       if (params.has_warranty) httpParams = httpParams.set('has_warranty', 'true');
@@ -50,6 +52,45 @@ export class ProductService {
     }
 
     return this.http.get<Product[]>(this.apiUrl, { params: httpParams, headers });
+  }
+
+  getProductsPaged(params?: {
+    page?: number;
+    page_size?: number;
+    category_id?: number;
+    search?: string;
+    min_price?: number;
+    max_price?: number;
+    min_condition?: number;
+    min_rating?: number;
+    pickup_province?: string;
+    transfer_method?: number;
+    has_warranty?: boolean;
+    sort_by?: string;
+  }): Observable<{
+    items: Product[];
+    total: number;
+    page: number;
+    page_size: number;
+    total_pages: number;
+    category_counts: Record<number, number>;
+  }> {
+    let httpParams = new HttpParams();
+    if (params) {
+      if (params.page !== undefined) httpParams = httpParams.set('page', params.page.toString());
+      if (params.page_size !== undefined) httpParams = httpParams.set('page_size', params.page_size.toString());
+      if (params.category_id !== undefined) httpParams = httpParams.set('category_id', params.category_id.toString());
+      if (params.search) httpParams = httpParams.set('search', params.search);
+      if (params.min_price !== undefined) httpParams = httpParams.set('min_price', params.min_price.toString());
+      if (params.max_price !== undefined) httpParams = httpParams.set('max_price', params.max_price.toString());
+      if (params.min_condition !== undefined) httpParams = httpParams.set('min_condition', params.min_condition.toString());
+      if (params.min_rating !== undefined) httpParams = httpParams.set('min_rating', params.min_rating.toString());
+      if (params.pickup_province) httpParams = httpParams.set('pickup_province', params.pickup_province);
+      if (params.transfer_method !== undefined) httpParams = httpParams.set('transfer_method', params.transfer_method.toString());
+      if (params.has_warranty) httpParams = httpParams.set('has_warranty', 'true');
+      if (params.sort_by) httpParams = httpParams.set('sort_by', params.sort_by);
+    }
+    return this.http.get<any>(`${this.apiUrl}/paged`, { params: httpParams });
   }
 
   getProduct(id: number): Observable<Product> {

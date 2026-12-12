@@ -85,6 +85,16 @@
               </select>
             </div>
 
+            <!-- Đánh giá tối thiểu -->
+            <div class="mb-3">
+              <label for="shop-rating" class="form-label fw-semibold small">Đánh giá sản phẩm</label>
+              <select id="shop-rating" class="form-select form-select-sm" [(ngModel)]="minRating" (change)="onFilterChange()">
+                <option [ngValue]="null">Tất cả số sao</option>
+                <option [ngValue]="4">Từ 4 sao trở lên</option>
+                <option [ngValue]="3">Từ 3 sao trở lên</option>
+              </select>
+            </div>
+
             <!-- Còn bảo hành -->
             <div class="form-check mb-3">
               <input id="shop-warranty" class="form-check-input" type="checkbox" [(ngModel)]="hasWarranty" (change)="onFilterChange()" />
@@ -132,7 +142,7 @@
         <!-- Sort Bar -->
         <div class="bg-white rounded-3 shadow-sm border px-3 py-2 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
           <div class="small text-muted">
-            Tìm thấy <strong class="text-dark">{{ filteredProducts.length }}</strong> sản phẩm
+            Tìm thấy <strong class="text-dark">{{ totalFiltered }}</strong> sản phẩm
           </div>
           <div class="d-flex align-items-center gap-2">
             <label for="shop-sort" class="small text-muted text-nowrap mb-0">Sắp xếp:</label>

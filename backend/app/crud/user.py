@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.constants import RoleId
+from app.core.constants import DEFAULT_TRUST_SCORE, RoleId
 from app.core.security import hash_password, verify_password
 from app.crud.base import CRUDBase
 from app.models import ContactInfo, ShoppingCart, User, UserRole
@@ -46,6 +46,7 @@ class CRUDUser(CRUDBase[User]):
             address=obj_in.address,
             avatar_url=f"/media/users/user_{role_id}_{obj_in.username}.png",
             random_key=new_random_key(),
+            trust_score=DEFAULT_TRUST_SCORE if role_id == RoleId.USER else None,
         )
         db.add(user)
         db.flush()  # assigns user_id

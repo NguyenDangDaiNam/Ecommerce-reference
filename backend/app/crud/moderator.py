@@ -3,12 +3,18 @@ from datetime import datetime
 from sqlalchemy import func
 from sqlalchemy.orm import Session, aliased, joinedload
 
-from app.core.constants import ProductStatus, ReportStatus, RoleId
+from app.core.constants import (
+    ProductStatus,
+    ReportStatus,
+    RoleId,
+    TRUST_PENALTY_PRODUCT_REMOVAL,
+    TRUST_PENALTY_REVIEW_REMOVAL,
+)
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.models import Product, ProductReport, Review, User, UserRole, ViolationLog
 from app.schemas.moderation import ModeratorStats
 
-TRUST_PENALTY = 10.0
+TRUST_PENALTY = float(TRUST_PENALTY_PRODUCT_REMOVAL)
 
 
 class CRUDModerator:
@@ -83,6 +89,12 @@ class CRUDModerator:
     def _remove_review(db: Session, report: ProductReport, moderator_id: int) -> None:
         review = report.review
         review.is_deleted = True  # the DB trigger recomputes product.avg_rating / review_count
+        author = review.reviewer
+        if author and author.has_role(RoleId.USER):
+            author.trust_score = max(0.0, float(author.trust_score or 0) - float(TRUST_PENALTY_REVIEW_REMOVAL))
+            if author.trust_score <= 0:
+                author.is_active = False
+                db.add(ViolationLog(user_id=author.user_id, reason="Trust score dropped to 0", action_taken="BAN"))
         db.add(
             ViolationLog(
                 user_id=review.buyer_id,

@@ -181,3 +181,12 @@ class ProductDetailResponse(ProductResponse):
     def _visible_reviews_newest_first(cls, reviews):
         visible = [r for r in reviews or [] if not getattr(r, "is_deleted", False)]
         return sorted(visible, key=lambda r: (r.created_at, r.review_id), reverse=True)
+
+
+class PaginatedProductResponse(BaseModel):
+    items: list[ProductResponse] = []
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    category_counts: dict[int, int] = {}

@@ -70,14 +70,23 @@
         <div class="card border-0 shadow-sm rounded-4 mb-4">
           <div class="card-header bg-white py-3"><h5 class="fw-bold mb-0">Thanh toán</h5></div>
           <div class="card-body">
+            <div *ngIf="isCodBlocked" class="alert alert-warning small rounded-3 mb-3">
+              <i class="bi bi-shield-exclamation me-1"></i>
+              Điểm uy tín của bạn hiện là <strong>{{ userTrustScore | number:'1.0-0' }}/100</strong> (dưới 50). Tính năng thanh toán khi nhận hàng (COD) tạm khóa, vui lòng chọn thanh toán trực tuyến.
+            </div>
             <div class="payment-grid d-flex flex-column gap-3">
-              <div class="payment-item p-3 border rounded-4 d-flex align-items-center cursor-pointer transition-all" 
-                   [class.active]="selectedPaymentMethodId === PAYMENT.COD" 
+              <div class="payment-item p-3 border rounded-4 d-flex align-items-center transition-all"
+                   [class.cursor-pointer]="!isCodBlocked"
+                   [class.opacity-50]="isCodBlocked"
+                   [class.active]="selectedPaymentMethodId === PAYMENT.COD"
                    (click)="selectPaymentMethod(PAYMENT.COD)" tabindex="0" role="button" (keydown)="$event.key === 'Enter' && selectPaymentMethod(PAYMENT.COD)">
                 <i class="bi bi-truck fs-4 me-3 text-warning"></i>
-                <div class="grow"><b>COD</b></div>
+                <div class="grow">
+                  <b>COD</b>
+                  <span *ngIf="isCodBlocked" class="badge bg-danger ms-2">Tạm khóa</span>
+                </div>
                 <label for="checkout-pay-cod" class="visually-hidden">Thanh toán khi nhận hàng (COD)</label>
-                <input id="checkout-pay-cod" class="form-check-input" type="radio" [checked]="selectedPaymentMethodId === PAYMENT.COD">
+                <input id="checkout-pay-cod" class="form-check-input" type="radio" [disabled]="isCodBlocked" [checked]="selectedPaymentMethodId === PAYMENT.COD">
               </div>
               <div class="payment-item p-3 border rounded-4 d-flex align-items-center cursor-pointer transition-all" 
                    [class.active]="selectedPaymentMethodId === PAYMENT.PAYPAL" 
@@ -180,6 +189,11 @@
               <div [style.display]="selectedPaymentMethodId === PAYMENT.PAYPAL ? 'block' : 'none'" class="paypal-render-area">
                 <div id="paypal-button-container"></div>
               </div>
+            </div>
+
+            <div class="mt-3 p-2 rounded-3 bg-success bg-opacity-10 border border-success-subtle small text-success d-flex align-items-start gap-2">
+              <i class="bi bi-shield-fill-check fs-5"></i>
+              <span><strong>Cam kết OldShop Escrow:</strong> Tiền thanh toán được sàn tạm giữ đảm bảo và chỉ giải ngân khi bạn xác nhận nhận đúng hàng.</span>
             </div>
             
             <a [routerLink]="isBuyNowMode ? '/shop' : '/customer/cart'" class="btn btn-link w-100 text-muted mt-2 text-decoration-none small">

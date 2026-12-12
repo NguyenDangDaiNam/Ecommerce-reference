@@ -21,8 +21,8 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class ShopComponent implements OnInit {
   allProductsCount = 0;
+  totalFiltered = 0;
   products: Product[] = [];
-  filteredProducts: Product[] = [];
   categories: Category[] = [];
   categoryCounts: Record<number, number> = {};
 
@@ -37,6 +37,7 @@ export class ShopComponent implements OnInit {
   priceMin: number | null = null;
   priceMax: number | null = null;
   minCondition: number | null = null;
+  minRating: number | null = null;
   selectedProvince = '';
   selectedTransferMethod: number | null = null;
   hasWarranty = false;
@@ -95,6 +96,7 @@ export class ShopComponent implements OnInit {
       this.priceMin !== null ||
       this.priceMax !== null ||
       this.minCondition !== null ||
+      this.minRating !== null ||
       this.selectedProvince ||
       this.selectedTransferMethod !== null ||
       this.hasWarranty ||
@@ -106,15 +108,15 @@ export class ShopComponent implements OnInit {
     this.loading = true;
     forkJoin({
       categories: this.categoryService.getCategories(),
-      products: this.productService.getProducts({ skip: 0, limit: 200, sort_by: this.sortBy })
+      paged: this.productService.getProductsPaged({
+        page: 1,
+        page_size: this.itemsPerPage,
+        sort_by: this.sortBy
+      })
     }).subscribe({
       next: (result) => {
         this.categories = result.categories.filter(c => !c.is_deleted);
-        this.computeCategoryCounts(result.products);
-        this.filteredProducts = result.products;
-        this.totalPages = Math.max(1, Math.ceil(this.filteredProducts.length / this.itemsPerPage));
-        this.currentPage = 1;
-        this.updatePageProducts();
+        this.applyPagedResult(result.paged);
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -126,34 +128,39 @@ export class ShopComponent implements OnInit {
     });
   }
 
-  private computeCategoryCounts(list: Product[]) {
-    this.allProductsCount = list.length;
-    this.categoryCounts = {};
-    for (const product of list) {
-      this.categoryCounts[product.category_id] = (this.categoryCounts[product.category_id] || 0) + 1;
-    }
+  private applyPagedResult(res: {
+    items: Product[];
+    total: number;
+    page: number;
+    total_pages: number;
+    category_counts: Record<number, number>;
+  }) {
+    this.products = res.items || [];
+    this.totalFiltered = res.total ?? this.products.length;
+    this.currentPage = res.page ?? 1;
+    this.totalPages = res.total_pages ?? 1;
+    this.categoryCounts = res.category_counts || {};
+    this.allProductsCount = Object.values(this.categoryCounts).reduce((sum, n) => sum + Number(n || 0), 0);
   }
 
-  fetchFilteredProducts() {
+  fetchFilteredProducts(page: number = 1) {
     this.loading = true;
-    this.productService.getProducts({
-      skip: 0,
-      limit: 200,
+    this.productService.getProductsPaged({
+      page,
+      page_size: this.itemsPerPage,
       category_id: this.selectedCategoryId ?? undefined,
       search: this.searchQuery.trim() || undefined,
       min_price: this.priceMin ?? undefined,
       max_price: this.priceMax ?? undefined,
       min_condition: this.minCondition ?? undefined,
+      min_rating: this.minRating ?? undefined,
       pickup_province: this.selectedProvince || undefined,
       transfer_method: this.selectedTransferMethod ?? undefined,
       has_warranty: this.hasWarranty || undefined,
       sort_by: this.sortBy
     }).subscribe({
-      next: (list) => {
-        this.filteredProducts = list;
-        this.totalPages = Math.max(1, Math.ceil(this.filteredProducts.length / this.itemsPerPage));
-        this.currentPage = 1;
-        this.updatePageProducts();
+      next: (res) => {
+        this.applyPagedResult(res);
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -166,27 +173,22 @@ export class ShopComponent implements OnInit {
     });
   }
 
-  updatePageProducts() {
-    const start = (this.currentPage - 1) * this.itemsPerPage;
-    this.products = this.filteredProducts.slice(start, start + this.itemsPerPage);
-  }
-
   onSearch() {
-    this.fetchFilteredProducts();
+    this.fetchFilteredProducts(1);
   }
 
   applyQuickChip(keyword: string) {
     this.searchQuery = this.searchQuery.trim().toLowerCase() === keyword.toLowerCase() ? '' : keyword;
-    this.fetchFilteredProducts();
+    this.fetchFilteredProducts(1);
   }
 
   onCategoryChange(categoryId: number | null = null) {
     this.selectedCategoryId = categoryId;
-    this.fetchFilteredProducts();
+    this.fetchFilteredProducts(1);
   }
 
   onFilterChange() {
-    this.fetchFilteredProducts();
+    this.fetchFilteredProducts(1);
   }
 
   resetFilters() {
@@ -195,17 +197,18 @@ export class ShopComponent implements OnInit {
     this.priceMin = null;
     this.priceMax = null;
     this.minCondition = null;
+    this.minRating = null;
     this.selectedProvince = '';
     this.selectedTransferMethod = null;
     this.hasWarranty = false;
     this.sortBy = 'created_at';
-    this.fetchFilteredProducts();
+    this.fetchFilteredProducts(1);
   }
 
   onPageChange(page: number) {
-    if (page >= 1 && page <= this.totalPages) {
-      this.currentPage = page;
-      this.updatePageProducts();
+    if (page >= 1 && page <= this.totalPages && page !== this.currentPage) {
+      this.fetchFilteredProducts(page);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 

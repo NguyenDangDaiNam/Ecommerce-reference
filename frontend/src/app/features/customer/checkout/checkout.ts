@@ -6,6 +6,7 @@ import { CartService, CartItem } from '../../../core/services/cart.service';
 import { ContactService, ContactInfo } from '../../../shared/services/contact.service';
 import { OrderService, PaymentMethod, OrderCreate } from '../../../shared/services/order.service';
 import { ProductService } from '../../../shared/services/product.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { UIService } from '../../../core/services/ui.service';
 import { environment } from '../../../../environments/environment';
 import { extractErrorMessage } from '../../../core/utils/api-error';
@@ -25,6 +26,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   private contactService = inject(ContactService);
   private orderService = inject(OrderService);
   private productService = inject(ProductService);
+  private authService = inject(AuthService);
   private uiService = inject(UIService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -51,7 +53,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   // UI State
   isWaitingFraud = false;
   fraudCountdown = 0;
-  canBypassFraud = false;
+  fraudChallengeToken: string | null = null;
   isLoading = true;
   isSubmitting = false;
   isEditingContact = false;
@@ -138,9 +140,13 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         next: (data) => {
           this.paymentMethods = data;
           if (data.length > 0) {
-            // Mặc định chọn COD (thường là ID 1)
             const cod = data.find(m => m.method_name.toUpperCase() === 'COD');
-            this.selectedPaymentMethodId = cod ? cod.payment_method_id : data[0].payment_method_id;
+            if (cod && !this.isCodBlocked) {
+              this.selectedPaymentMethodId = cod.payment_method_id;
+            } else {
+              const online = data.find(m => m.payment_method_id === this.PAYMENT.PAYPAL) || data.find(m => m.is_online) || data[0];
+              this.selectedPaymentMethodId = online.payment_method_id;
+            }
           }
           this.isLoading = false;
           this.cdr.detectChanges();
@@ -158,7 +164,20 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     );
   }
 
+  get userTrustScore(): number {
+    const score = this.authService.currentUser()?.trust_score;
+    return score !== undefined && score !== null ? Number(score) : 100;
+  }
+
+  get isCodBlocked(): boolean {
+    return this.userTrustScore < 50;
+  }
+
   selectPaymentMethod(id: number): void {
+    if (id === this.PAYMENT.COD && this.isCodBlocked) {
+      this.uiService.showError('Điểm uy tín của bạn dưới 50 nên không thể dùng COD. Vui lòng chọn thanh toán trực tuyến.');
+      return;
+    }
     if (this.selectedPaymentMethodId === id) return;
     
     this.selectedPaymentMethodId = id;
@@ -195,7 +214,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         this.isSubmitting = true;
         this.cdr.detectChanges();
 
-        return fetch(`${environment.apiUrl}/orders/create-paypal-order?bypass_fraud=${this.canBypassFraud}`, {
+        const tokenQuery = this.fraudChallengeToken
+          ? `?fraud_token=${encodeURIComponent(this.fraudChallengeToken)}`
+          : '';
+        return fetch(`${environment.apiUrl}/orders/create-paypal-order${tokenQuery}`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${sessionStorage.getItem('token')}`,
@@ -214,14 +236,16 @@ export class CheckoutComponent implements OnInit, OnDestroy {
             throw new Error('BANNED');
           }
 
-          // TRƯỜNG HỢP 2: BẮT ĐỢI (429)
+          // TRƯỜNG HỢP 2: BẮT ĐỢI (429) — lưu server-signed fraud_token
           if (res.status === 429) {
-            this.startFraudTimer(data.detail.retry_after);
+            this.fraudChallengeToken = data.detail?.fraud_token || this.fraudChallengeToken;
+            this.startFraudTimer(data.detail?.retry_after || 60);
             throw new Error('FRAUD_WAIT');
           }
 
           if (!res.ok) throw new Error(data.detail || 'Network error');
 
+          this.fraudChallengeToken = null;
           // Lưu ID đơn hàng nội bộ để tí nữa dùng hàm Capture
           this.lastCreatedOrderId = data.internal_order_id;
           this.cdr.detectChanges();
@@ -284,7 +308,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       if (this.fraudCountdown <= 0) {
         clearInterval(interval);
         this.isWaitingFraud = false;
-        this.canBypassFraud = true;
         
         // Dùng showSuccess khi xác thực xong
         this.uiService.showSuccess(

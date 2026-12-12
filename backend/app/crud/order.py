@@ -6,19 +6,25 @@ from decimal import Decimal
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.constants import (
+    DEFAULT_TRUST_SCORE,
+    MIN_COD_TRUST_SCORE,
     PAYMENT_TIMEOUT_MINUTES,
     PLATFORM_FEE_RATE,
+    TRUST_PENALTY_DISPUTE_REFUND,
+    TRUST_REWARD_ORDER_COMPLETED,
     DiscountType,
     DisputeStatus,
     OrderStatus,
+    PaymentMethodId,
     PaymentStatus,
     ProductStatus,
+    RoleId,
     TransactionStatus,
     TransactionType,
 )
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.crud.base import CRUDBase
-from app.models import Dispute, Order, OrderDetail, PaymentMethod, Product, Transaction, User, Voucher
+from app.models import Dispute, Order, OrderDetail, PaymentMethod, Product, Transaction, User, ViolationLog, Voucher
 from app.services.fraud_detection import score_transaction
 from app.services.shipping import calculate_seller_shipping
 
@@ -283,6 +289,16 @@ class CRUDOrder(CRUDBase[Order]):
         checkout_group_id = uuid.uuid4()
 
         buyer = db.get(User, buyer_id)
+        if (
+            payment_method_id == PaymentMethodId.COD
+            and buyer
+            and buyer.trust_score is not None
+            and Decimal(str(buyer.trust_score)) < MIN_COD_TRUST_SCORE
+        ):
+            raise BadRequestError(
+                f"Điểm uy tín của bạn ({float(buyer.trust_score):.0f}/100) dưới {int(MIN_COD_TRUST_SCORE)} điểm. "
+                "Vui lòng chọn phương thức thanh toán trực tuyến thay cho COD."
+            )
         balance = buyer.balance if buyer else Decimal("0")
         safe_receiver_name = receiver_name or (buyer.full_name if buyer else "Khách hàng")
         safe_receiver_phone = phone_number or (buyer.phone_number if buyer and buyer.phone_number else "")
@@ -455,6 +471,7 @@ class CRUDOrder(CRUDBase[Order]):
             if order.delivered_at is None:
                 order.delivered_at = now
             self._release_escrow_to_seller(db, order)
+            self._reward_completed_order_trust(db, order)
 
         order.order_status = new_status
         if tracking_number:
@@ -539,14 +556,44 @@ class CRUDOrder(CRUDBase[Order]):
                         address=order.shipping_address,
                     )
                 )
+            self._penalize_seller_for_dispute(db, order, dispute.dispute_id, resolver_id)
         else:
             order.order_status = OrderStatus.COMPLETED
             order.completed_at = now
             self._release_escrow_to_seller(db, order)
+            self._reward_completed_order_trust(db, order)
 
         db.commit()
         db.refresh(dispute)
         return dispute
+
+    @staticmethod
+    def _reward_completed_order_trust(db: Session, order: Order) -> None:
+        """Reward buyer and seller +2 trust_score (capped at 100) on successful order completion."""
+        for uid in (order.buyer_id, order.seller_id):
+            account = db.get(User, uid)
+            if account and account.has_role(RoleId.USER):
+                current = Decimal(str(account.trust_score if account.trust_score is not None else DEFAULT_TRUST_SCORE))
+                account.trust_score = min(DEFAULT_TRUST_SCORE, current + TRUST_REWARD_ORDER_COMPLETED)
+
+    @staticmethod
+    def _penalize_seller_for_dispute(db: Session, order: Order, dispute_id: int, resolver_id: int) -> None:
+        seller = db.get(User, order.seller_id)
+        if not seller or not seller.has_role(RoleId.USER):
+            return
+        current = Decimal(str(seller.trust_score if seller.trust_score is not None else DEFAULT_TRUST_SCORE))
+        seller.trust_score = max(Decimal("0.0"), current - TRUST_PENALTY_DISPUTE_REFUND)
+        db.add(
+            ViolationLog(
+                user_id=seller.user_id,
+                actor_id=resolver_id,
+                reason=f"Dispute #{dispute_id} approved for refund on order #{order.order_id}",
+                action_taken="DISPUTE_REFUND",
+            )
+        )
+        if seller.trust_score <= 0:
+            seller.is_active = False
+            db.add(ViolationLog(user_id=seller.user_id, reason="Trust score dropped to 0", action_taken="BAN"))
 
     @staticmethod
     def _restock(order: Order) -> None:

@@ -46,7 +46,7 @@ class User(Base):
     # Holds either a reset token or a 6-digit OTP, both short-lived.
     password_reset_token = Column(String(255))
     password_reset_expires = Column(DateTime)
-    trust_score = Column(DECIMAL(5, 2), default=0.0, nullable=True)
+    trust_score = Column(DECIMAL(5, 2), default=100.0, nullable=True)
     avatar_url = Column(String(500), nullable=True)
     balance = Column(DECIMAL(18, 4), default=10000000.00)
 

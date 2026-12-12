@@ -59,3 +59,15 @@ def test_view_count_increments(client):
     before = client.get("/api/v1/products/1").json()["view_count"]
     client.get("/api/v1/products/1")
     assert client.get("/api/v1/products/1").json()["view_count"] == before + 2
+
+
+def test_paged_products_endpoint(client):
+    res = client.get("/api/v1/products/paged?page=1&page_size=4&sort_by=price_asc")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["page"] == 1
+    assert body["page_size"] == 4
+    assert len(body["items"]) == 4
+    assert body["total"] >= 4
+    assert body["total_pages"] >= 1
+    assert isinstance(body["category_counts"], dict)
