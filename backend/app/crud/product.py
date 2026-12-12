@@ -49,6 +49,18 @@ class CRUDProduct(CRUDBase[Product]):
             .first()
         )
 
+    def get_by_slug(self, db: Session, slug: str) -> Product | None:
+        return (
+            db.query(Product)
+            .options(
+                joinedload(Product.product_images),
+                joinedload(Product.reviews).joinedload(Review.reviewer),
+                joinedload(Product.seller),
+            )
+            .filter(Product.slug == slug, Product.is_deleted == False)
+            .first()
+        )
+
     @staticmethod
     def _expand_category_ids(db: Session, category_id: int) -> list[int]:
         """Return `category_id` together with all non-deleted descendant category IDs."""

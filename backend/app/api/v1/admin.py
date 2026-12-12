@@ -63,6 +63,15 @@ def get_search_analytics(
     return crud_product.get_search_analytics(db, limit=limit)
 
 
+@router.get("/funnel-kpi")
+def get_funnel_kpi(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """E-commerce conversion funnel KPIs from views/searches to completed orders and disputes."""
+    return crud_admin.get_funnel_kpi(db)
+
+
 # ---------- feedback ----------
 
 

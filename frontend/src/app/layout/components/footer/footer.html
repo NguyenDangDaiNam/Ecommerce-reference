@@ -83,11 +83,11 @@
         </div>
         <div class="col-md-6 text-md-end">
           <nav class="footer-bottom-nav">
-            <a href="#">Điều khoản sử dụng</a>
+            <a routerLink="/policies" [queryParams]="{ tab: 'terms' }">Điều khoản sử dụng</a>
             <span class="separator">|</span>
-            <a href="#">Chính sách bảo mật</a>
+            <a routerLink="/policies" [queryParams]="{ tab: 'privacy' }">Bảo vệ dữ liệu (NĐ 13/2023)</a>
             <span class="separator">|</span>
-            <a href="#">Quy định giao dịch</a>
+            <a routerLink="/policies" [queryParams]="{ tab: 'escrow' }">Chính sách Escrow &amp; Đổi trả</a>
           </nav>
         </div>
       </div>

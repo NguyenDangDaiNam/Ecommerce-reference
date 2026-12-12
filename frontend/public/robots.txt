@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /home
+Allow: /shop
+Allow: /policies
+Allow: /contact
+Disallow: /admin/
+Disallow: /moderator/
+Disallow: /seller/
+Disallow: /customer/
+Disallow: /auth/
+
+Sitemap: /sitemap.xml

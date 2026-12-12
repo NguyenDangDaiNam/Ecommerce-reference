@@ -1,5 +1,6 @@
 import { Component, ElementRef, ViewChild, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common'; 
+import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
 declare var bootstrap: any;
@@ -7,7 +8,7 @@ declare var bootstrap: any;
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [ReactiveFormsModule, CommonModule],
+  imports: [ReactiveFormsModule, CommonModule, RouterLink],
   templateUrl: './register.html',
   styleUrls: ['./register.scss']
 })
@@ -29,7 +30,8 @@ export class RegisterComponent {
       address: [''],
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirmPassword: ['', Validators.required],
-      phone_number: ['', [Validators.required, Validators.pattern(/^[0-9]{9,10}$/)]]
+      phone_number: ['', [Validators.required, Validators.pattern(/^[0-9]{9,10}$/)]],
+      acceptTerms: [false, Validators.requiredTrue]
     }, { validators: this.passwordMatchValidator });
   }
 

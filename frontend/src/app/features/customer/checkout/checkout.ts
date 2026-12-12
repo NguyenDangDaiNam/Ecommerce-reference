@@ -48,6 +48,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   customAddress: string = '';
   customPhone: string = '';
   orderNotes: string = '';
+  agreedPersonalData = true;
 
   // VietQR payment modal state
   vietqrInfo: any = null;
@@ -338,6 +339,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   placeOrder(): void {
     if (!this.selectedAddressId || this.isSubmitting) return;
+    if (!this.agreedPersonalData) {
+      this.uiService.showError('Vui lòng đồng ý với Chính sách Escrow & Bảo vệ dữ liệu cá nhân (NĐ 13/2023) trước khi đặt hàng.');
+      return;
+    }
     
     this.isSubmitting = true;
     this.orderService.createOrder(this.prepareOrderData()).subscribe({

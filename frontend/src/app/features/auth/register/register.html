@@ -65,6 +65,16 @@
               </div>
             </div>
           </div>
+
+          <div class="form-check mt-2 p-3 bg-light rounded-3 border">
+            <input id="register-accept-terms" class="form-check-input ms-0 me-2" type="checkbox" formControlName="acceptTerms">
+            <label for="register-accept-terms" class="form-check-label small">
+              Tôi đã đọc và đồng ý với
+              <a routerLink="/policies" [queryParams]="{ tab: 'terms' }" data-bs-dismiss="modal" class="fw-semibold">Quy chế sàn OldShop</a>
+              và đồng ý cho phép xử lý dữ liệu cá nhân theo
+              <a routerLink="/policies" [queryParams]="{ tab: 'privacy' }" data-bs-dismiss="modal" class="fw-semibold">Chính sách Bảo vệ Dữ liệu (NĐ 13/2023/NĐ-CP)</a>.
+            </label>
+          </div>
         </div>
 
         <div class="modal-footer border-0 pb-4 px-4">

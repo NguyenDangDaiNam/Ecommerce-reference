@@ -103,6 +103,15 @@ export class ProductService {
     return this.http.get<Product>(`${this.apiUrl}/${id}`, { headers });
   }
 
+  getProductBySlug(slug: string): Observable<Product> {
+    const token = sessionStorage.getItem('token');
+    const headers: any = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return this.http.get<Product>(`${this.apiUrl}/by-slug/${encodeURIComponent(slug)}`, { headers });
+  }
+
   createProduct(formData: FormData): Observable<Product> {
     return this.http.post<Product>(this.apiUrl, formData);
   }

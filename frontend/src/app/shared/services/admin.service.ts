@@ -152,4 +152,8 @@ export class AdminService {
       params: { limit: String(limit) }
     });
   }
+
+  getFunnelKpi(): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/admin/funnel-kpi`);
+  }
 }

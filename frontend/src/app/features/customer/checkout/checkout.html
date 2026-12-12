@@ -195,9 +195,19 @@
               </li>
             </ul>
 
+            <div class="form-check mb-3 small">
+              <input id="checkout-nd13-consent" class="form-check-input" type="checkbox" [(ngModel)]="agreedPersonalData">
+              <label for="checkout-nd13-consent" class="form-check-label text-muted">
+                Tôi đồng ý với
+                <a routerLink="/policies" [queryParams]="{ tab: 'escrow' }" target="_blank" class="fw-semibold">Chính sách Escrow &amp; Đổi trả</a>
+                và cho phép xử lý thông tin giao nhận theo
+                <a routerLink="/policies" [queryParams]="{ tab: 'privacy' }" target="_blank" class="fw-semibold">NĐ 13/2023/NĐ-CP</a>.
+              </label>
+            </div>
+
             <div class="action-buttons">
               <!-- Nút COD / VietQR -->
-              <button *ngIf="selectedPaymentMethodId !== PAYMENT.PAYPAL" (click)="placeOrder()" [disabled]="isSubmitting || !selectedAddressId" class="btn btn-warning btn-lg w-100 rounded-pill fw-bold shadow-sm">
+              <button *ngIf="selectedPaymentMethodId !== PAYMENT.PAYPAL" (click)="placeOrder()" [disabled]="isSubmitting || !selectedAddressId || !agreedPersonalData" class="btn btn-warning btn-lg w-100 rounded-pill fw-bold shadow-sm">
                 <span *ngIf="!isSubmitting">
                   {{ selectedPaymentMethodId === PAYMENT.VIETQR ? 'TẠO MÃ VIETQR THANH TOÁN' : 'XÁC NHẬN ĐẶT HÀNG' }}
                 </span>

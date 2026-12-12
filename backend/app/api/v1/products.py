@@ -107,6 +107,28 @@ def get_zero_result_suggestions(
     return crud_product.zero_result_recovery(db, q=q, limit=limit)
 
 
+@router.get("/by-slug/{slug}", response_model=ProductDetailResponse)
+def get_product_by_slug(
+    slug: str,
+    current_user: User | None = Depends(get_current_user_optional),
+    db: Session = Depends(get_db),
+):
+    product = crud_product.get_by_slug(db, slug)
+    if not product:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    if product.status != ProductStatus.APPROVED:
+        can_view = current_user and (
+            product.seller_id == current_user.user_id
+            or current_user.has_role(RoleId.ADMIN)
+            or current_user.has_role(RoleId.MODERATOR)
+        )
+        if not can_view:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    product.view_count = (product.view_count or 0) + 1
+    db.commit()
+    return product
+
+
 @router.get("/paged", response_model=PaginatedProductResponse)
 def list_products_paged(
     page: int = Query(1, ge=1),

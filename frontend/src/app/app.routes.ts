@@ -42,5 +42,6 @@ export const routes: Routes = [
 
 
   { path: 'contact', loadComponent: () => import('./features/contact/contact').then((m) => m.ContactComponent) },
+  { path: 'policies', loadComponent: () => import('./features/policies/policies').then((m) => m.PoliciesComponent) },
   { path: '**', redirectTo: '/home' }
 ];

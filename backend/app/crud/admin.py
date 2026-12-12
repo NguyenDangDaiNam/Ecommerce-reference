@@ -4,12 +4,12 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.constants import DisputeStatus, OrderStatus, ProductStatus, ReportStatus, RoleId
+from app.core.constants import DisputeStatus, OrderStatus, PaymentStatus, ProductStatus, ReportStatus, RoleId
 from app.core.exceptions import BadRequestError
 from app.core.security import hash_password
 from app.crud.stats import revenue_series
 from app.crud.user import new_random_key
-from app.models import Dispute, Order, Product, ProductReport, Role, SystemFeedback, User
+from app.models import Dispute, Order, Product, ProductReport, Role, SearchLog, ShoppingCartItem, SystemFeedback, User, Wishlist
 from app.schemas import AdminDashboardStats, SystemFeedbackCreate, UserCreate
 
 logger = logging.getLogger(__name__)
@@ -45,6 +45,54 @@ class CRUDAdmin:
 
     def get_revenue_series(self, db: Session, view: str):
         return revenue_series(db, view)
+
+    def get_funnel_kpi(self, db: Session) -> dict:
+        total_product_views = int(
+            db.query(func.coalesce(func.sum(Product.view_count), 0)).filter(Product.is_deleted == False).scalar() or 0
+        )
+        total_searches = int(db.query(func.count(SearchLog.search_log_id)).scalar() or 0)
+        total_wishlists = int(db.query(func.count(Wishlist.wishlist_id)).scalar() or 0)
+        active_cart_items = int(db.query(func.count(ShoppingCartItem.cart_item_id)).scalar() or 0)
+        total_orders = int(
+            db.query(func.count(Order.order_id))
+            .filter(Order.is_deleted == False)
+            .scalar()
+            or 0
+        )
+        paid_escrow_orders = int(
+            db.query(func.count(Order.order_id))
+            .filter(Order.payment_status >= PaymentStatus.PAID_ESCROW_HELD, Order.is_deleted == False)
+            .scalar()
+            or 0
+        )
+        completed_orders = int(
+            db.query(func.count(Order.order_id))
+            .filter(
+                Order.order_status.in_((OrderStatus.DELIVERED, OrderStatus.COMPLETED)),
+                Order.is_deleted == False,
+            )
+            .scalar()
+            or 0
+        )
+        disputed_orders = int(db.query(func.count(Dispute.dispute_id)).scalar() or 0)
+        denom_views = max(total_product_views, total_orders, 1)
+        conversion_rate = round((total_orders / denom_views) * 100, 1)
+        completion_rate = round((completed_orders / total_orders) * 100, 1) if total_orders > 0 else 0.0
+        dispute_rate = round((disputed_orders / total_orders) * 100, 1) if total_orders > 0 else 0.0
+
+        return {
+            "total_product_views": total_product_views,
+            "total_searches": total_searches,
+            "total_wishlists": total_wishlists,
+            "active_cart_items": active_cart_items,
+            "total_orders": total_orders,
+            "paid_escrow_orders": paid_escrow_orders,
+            "completed_orders": completed_orders,
+            "disputed_orders": disputed_orders,
+            "conversion_rate": conversion_rate,
+            "completion_rate": completion_rate,
+            "dispute_rate": dispute_rate,
+        }
 
     def list_users(self, db: Session, skip: int = 0, limit: int = 20) -> list[User]:
         return (

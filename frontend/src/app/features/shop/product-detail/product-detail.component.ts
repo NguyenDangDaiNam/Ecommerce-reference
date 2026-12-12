@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
@@ -9,6 +9,7 @@ import { CartService } from '../../../core/services/cart.service';
 import { UIService } from '../../../core/services/ui.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryService } from '../../../shared/services/category.service';
+import { SeoService } from '../../../core/services/seo.service';
 import { extractErrorMessage } from '../../../core/utils/api-error';
 declare var bootstrap: any;
 
@@ -19,7 +20,7 @@ declare var bootstrap: any;
   templateUrl: './product-detail.component.html',
   styleUrls: ['./product-detail.component.scss']
 })
-export class ProductDetailComponent implements OnInit {
+export class ProductDetailComponent implements OnInit, OnDestroy {
   product: any | null = null;
   primaryImage: ProductImage | null = null;
   secondaryImages: ProductImage[] = [];
@@ -34,17 +35,22 @@ export class ProductDetailComponent implements OnInit {
     private cdr: ChangeDetectorRef,
     private authService: AuthService,
     private categoryService: CategoryService,
+    private seoService: SeoService,
     private router: Router
   ) {}
 
   ngOnInit(): void {
     this.categoryService.getCategories().subscribe(cats => this.categories = cats);
     this.route.params.subscribe(params => {
-      const id = +params['id'];
-      if (id) {
-        this.loadProduct(id);
+      const idOrSlug = String(params['id'] || '').trim();
+      if (idOrSlug) {
+        this.loadProduct(idOrSlug);
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.seoService.clearJsonLd();
   }
 
   getCategoryName(id: number): string {
@@ -52,11 +58,18 @@ export class ProductDetailComponent implements OnInit {
     return cat ? cat.name : 'Đang tải...';
   }
 
-  private loadProduct(id: number): void {
-    this.productService.getProduct(id).subscribe({
+  private loadProduct(idOrSlug: string): void {
+    const isNumeric = /^\d+$/.test(idOrSlug);
+    const req$ = isNumeric
+      ? this.productService.getProduct(Number(idOrSlug))
+      : this.productService.getProductBySlug(idOrSlug);
+
+    req$.subscribe({
       next: (product) => {
         this.product = product;
         this.setImages();
+        const thumbUrl = this.primaryImage?.image_url ? this.getFullImageUrl(this.primaryImage.image_url) : '';
+        this.seoService.setProductSeo(product, thumbUrl);
         this.loadQuestions(product.product_id);
         this.loadWishlistStatus(product.product_id);
         this.cdr.detectChanges();

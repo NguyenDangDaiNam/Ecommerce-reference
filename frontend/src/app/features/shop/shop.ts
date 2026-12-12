@@ -249,7 +249,7 @@ export class ShopComponent implements OnInit {
 
   selectSuggestion(item: any) {
     this.showAutocomplete = false;
-    this.router.navigate(['/shop/product', item.product_id]);
+    this.router.navigate(['/shop/product', item.slug || item.product_id]);
   }
 
   getSuggestionThumb(url: string | null): string {

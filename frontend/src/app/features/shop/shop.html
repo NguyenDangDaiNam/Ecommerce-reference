@@ -206,7 +206,7 @@
                   <i class="bi" [ngClass]="isWishlisted(product.product_id) ? 'bi-heart-fill text-danger' : 'bi-heart text-dark'"></i>
                 </button>
                 <div class="card-img-overlay d-flex align-items-center justify-content-center opacity-0 hover-overlay">
-                  <button class="btn btn-outline-light btn-lg" [routerLink]="['/shop/product', product.product_id]">
+                  <button class="btn btn-outline-light btn-lg" [routerLink]="['/shop/product', $any(product).slug || product.product_id]">
                     <i class="bi bi-eye"></i> Chi tiết
                   </button>
                 </div>
@@ -281,7 +281,7 @@
             <h6 class="fw-bold mb-3"><i class="bi bi-stars text-warning me-1"></i>Sản phẩm nổi bật gợi ý cho bạn</h6>
             <div class="row g-3">
               <div *ngFor="let sp of zeroResultRecovery!.suggested_products" class="col-md-4 col-sm-6">
-                <a [routerLink]="['/shop/product', sp.product_id]" class="card h-100 text-decoration-none text-dark border shadow-sm">
+                <a [routerLink]="['/shop/product', $any(sp).slug || sp.product_id]" class="card h-100 text-decoration-none text-dark border shadow-sm">
                   <img [src]="getPrimaryImage(sp)" [alt]="sp.title" class="card-img-top" style="height: 150px; object-fit: cover;">
                   <div class="card-body p-3">
                     <div class="fw-semibold text-truncate mb-1">{{ sp.title }}</div>

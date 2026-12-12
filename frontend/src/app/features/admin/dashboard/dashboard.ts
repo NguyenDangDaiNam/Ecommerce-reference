@@ -32,6 +32,19 @@ export class AdminDashboardComponent implements OnInit, AfterViewInit {
     top_queries: [],
     zero_result_queries: []
   };
+  funnelKpi: any = {
+    total_product_views: 0,
+    total_searches: 0,
+    total_wishlists: 0,
+    active_cart_items: 0,
+    total_orders: 0,
+    paid_escrow_orders: 0,
+    completed_orders: 0,
+    disputed_orders: 0,
+    conversion_rate: 0,
+    completion_rate: 0,
+    dispute_rate: 0
+  };
 
   chartView: 'year' | 'month' = 'year';
   chartInstance: any;
@@ -68,6 +81,17 @@ export class AdminDashboardComponent implements OnInit, AfterViewInit {
       this.loadChart();
     }
     this.loadSearchAnalytics();
+    this.loadFunnelKpi();
+  }
+
+  loadFunnelKpi() {
+    this.adminService.getFunnelKpi().subscribe({
+      next: (data) => {
+        this.funnelKpi = data || this.funnelKpi;
+        this.cdr.detectChanges();
+      },
+      error: (err) => console.error('Error loading funnel KPI:', err)
+    });
   }
 
   loadSearchAnalytics() {
