@@ -144,7 +144,12 @@
           <div class="fw-bold mb-1"><i class="bi bi-exclamation-octagon-fill me-1"></i>Thông tin Khiếu nại</div>
           <div class="small"><strong>Lý do:</strong> {{ ord.disputes[0].reason }}</div>
           <div *ngIf="ord.disputes[0].description" class="small">{{ ord.disputes[0].description }}</div>
-          <div *ngIf="ord.disputes[0].resolution_note" class="small mt-1"><strong>Kết quả xử lý:</strong> {{ ord.disputes[0].resolution_note }}</div>
+          <div *ngIf="ord.disputes[0].evidence_urls?.length" class="d-flex flex-wrap gap-2 mt-2">
+            <a *ngFor="let url of ord.disputes[0].evidence_urls" [href]="getEvidenceUrl(url)" target="_blank" rel="noopener noreferrer">
+              <img [src]="getEvidenceUrl(url)" alt="Ảnh minh chứng" class="rounded border bg-white" style="width: 64px; height: 64px; object-fit: cover;">
+            </a>
+          </div>
+          <div *ngIf="ord.disputes[0].resolution_note" class="small mt-2"><strong>Kết quả xử lý:</strong> {{ ord.disputes[0].resolution_note }}</div>
         </div>
 
         <!-- Product Table -->
@@ -243,14 +248,43 @@
             <option value="Chưa nhận được hàng">Chưa nhận được hàng</option>
           </select>
         </div>
-        <div>
+        <div class="mb-3">
           <label for="dispute-desc" class="form-label fw-bold small">Mô tả chi tiết</label>
           <textarea id="dispute-desc" class="form-control" rows="3" placeholder="Mô tả tình trạng hàng nhận được..." [(ngModel)]="disputeDescription"></textarea>
+        </div>
+        <div>
+          <label for="dispute-evidence" class="form-label fw-bold small">
+            Ảnh minh chứng (tối đa 4 ảnh, JPG/PNG/WebP &le; 2MB)
+          </label>
+          <input
+            id="dispute-evidence"
+            type="file"
+            class="form-control form-control-sm"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            multiple
+            [disabled]="isUploadingEvidence() || disputeEvidenceUrls.length >= 4"
+            (change)="onEvidenceFilesSelected($event)">
+          <div *ngIf="isUploadingEvidence()" class="small text-primary mt-2">
+            <span class="spinner-border spinner-border-sm me-1"></span>Đang tải ảnh minh chứng lên...
+          </div>
+          <div *ngIf="disputeEvidenceUrls.length" class="d-flex flex-wrap gap-2 mt-2">
+            <div *ngFor="let url of disputeEvidenceUrls; let i = index" class="position-relative">
+              <img [src]="getEvidenceUrl(url)" alt="Minh chứng" class="rounded border" style="width: 72px; height: 72px; object-fit: cover;">
+              <button
+                type="button"
+                class="btn btn-danger btn-sm rounded-circle p-0 position-absolute top-0 end-0 translate-middle"
+                style="width: 20px; height: 20px; line-height: 1;"
+                (click)="removeEvidence(i)"
+                title="Xóa ảnh">
+                &times;
+              </button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="modal-footer border-0">
         <button class="btn btn-light" (click)="closeDisputeModal()">Hủy</button>
-        <button class="btn btn-danger fw-bold" [disabled]="!disputeReason || isSubmittingDispute()" (click)="submitDispute()">
+        <button class="btn btn-danger fw-bold" [disabled]="!disputeReason || isSubmittingDispute() || isUploadingEvidence()" (click)="submitDispute()">
           <span *ngIf="isSubmittingDispute()" class="spinner-border spinner-border-sm me-1"></span>Gửi khiếu nại
         </button>
       </div>

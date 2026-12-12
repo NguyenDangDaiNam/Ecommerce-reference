@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms'; // <-- BẮT BUỘC CÓ ĐỂ CH�
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { UIService } from '../../../core/services/ui.service';
+import { mediaUrl } from '../../../core/utils/media-url';
 import { extractErrorMessage } from '../../../core/utils/api-error';
 
 @Component({
@@ -142,6 +143,23 @@ export class OrderManageComponent implements OnInit {
       2: 'Hoàn thành'
     };
     return statusLabels[currentStatus] || 'Cập nhật';
+  }
+
+  getEvidenceUrl(url: string): string {
+    return mediaUrl(url, 'assets/images/placeholder.png');
+  }
+
+  getDisputeStatusLabel(status: number): { label: string; cls: string } {
+    switch (status) {
+      case 0:
+        return { label: 'Đang chờ kiểm duyệt viên phân xử', cls: 'bg-warning text-dark' };
+      case 1:
+        return { label: 'Đã chấp nhận hoàn tiền cho Người mua', cls: 'bg-danger' };
+      case 2:
+        return { label: 'Đã từ chối khiếu nại & giải ngân cho Người bán', cls: 'bg-success' };
+      default:
+        return { label: `Trạng thái ${status}`, cls: 'bg-secondary' };
+    }
   }
 
   getOrderStatus(status: number): { class: string, label: string } {

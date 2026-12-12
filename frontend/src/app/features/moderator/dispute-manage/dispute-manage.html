@@ -1,0 +1,198 @@
+<div class="dispute-manage-page p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">
+        <i class="bi bi-shield-exclamation me-2 text-danger"></i>Xử lý Khiếu nại & Tranh chấp Escrow
+      </h2>
+      <p class="text-muted mb-0">
+        Xem bằng chứng từ Người mua để quyết định hoàn tiền (trừ uy tín Seller) hoặc giải ngân Escrow cho Người bán.
+      </p>
+    </div>
+    <button class="btn btn-outline-secondary rounded-pill px-3" (click)="loadDisputes()" [disabled]="isLoading">
+      <i class="bi bi-arrow-clockwise me-1"></i>Làm mới
+    </button>
+  </div>
+
+  <!-- Filter Tabs -->
+  <ul class="nav nav-pills mb-3 gap-2">
+    <li class="nav-item">
+      <button class="nav-link rounded-pill" [class.active]="statusFilter === 0" (click)="setFilter(0)">
+        Chờ phân xử
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link rounded-pill" [class.active]="statusFilter === 1" (click)="setFilter(1)">
+        Đã hoàn tiền Buyer
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link rounded-pill" [class.active]="statusFilter === 2" (click)="setFilter(2)">
+        Đã giải ngân Seller
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link rounded-pill" [class.active]="statusFilter === null" (click)="setFilter(null)">
+        Tất cả
+      </button>
+    </li>
+  </ul>
+
+  <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Mã KN / Đơn</th>
+            <th>Sản phẩm & Giá trị</th>
+            <th>Người mua / Người bán</th>
+            <th>Lý do khiếu nại</th>
+            <th>Trạng thái</th>
+            <th>Thời gian</th>
+            <th class="text-end">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="isLoading">
+            <td colspan="7" class="text-center py-5">
+              <div class="spinner-border text-primary"></div>
+            </td>
+          </tr>
+          <tr *ngIf="!isLoading && disputes.length === 0">
+            <td colspan="7" class="text-center py-5 text-muted">
+              Không có khiếu nại nào trong mục này.
+            </td>
+          </tr>
+          <tr *ngFor="let d of disputes">
+            <td>
+              <div class="fw-bold">KN #{{ d.dispute_id }}</div>
+              <div class="small text-muted">Đơn #{{ d.order_id }}</div>
+            </td>
+            <td>
+              <div class="small fw-medium text-truncate" style="max-width: 220px;">
+                {{ d.product_titles?.join(', ') || ('Đơn #' + d.order_id) }}
+              </div>
+              <div class="fw-bold text-danger small" *ngIf="d.order_final_amount !== null && d.order_final_amount !== undefined">
+                {{ d.order_final_amount | number:'1.0-0' }} đ
+              </div>
+            </td>
+            <td class="small">
+              <div><strong>Mua:</strong> {{ d.buyer_name || ('User #' + d.buyer_id) }}</div>
+              <div class="text-muted"><strong>Bán:</strong> {{ d.seller_name || ('Seller #' + d.seller_id) }}</div>
+            </td>
+            <td>
+              <div class="fw-medium">{{ d.reason }}</div>
+              <div class="small text-muted text-truncate" style="max-width: 240px;" *ngIf="d.description">
+                {{ d.description }}
+              </div>
+              <span *ngIf="d.evidence_urls?.length" class="badge bg-light text-dark border mt-1">
+                <i class="bi bi-paperclip"></i> {{ d.evidence_urls.length }} bằng chứng
+              </span>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="getStatusBadge(d.status).cls">
+                {{ getStatusBadge(d.status).label }}
+              </span>
+              <div class="small text-muted mt-1" *ngIf="d.resolver_name">
+                Bởi: {{ d.resolver_name }}
+              </div>
+            </td>
+            <td class="small">
+              <div>Tạo: {{ d.created_at | date:'dd/MM/yyyy HH:mm' }}</div>
+              <div class="text-success" *ngIf="d.resolved_at">
+                Xử lý: {{ d.resolved_at | date:'dd/MM/yyyy HH:mm' }}
+              </div>
+            </td>
+            <td class="text-end">
+              <button class="btn btn-sm rounded-pill px-3"
+                      [ngClass]="d.status === 0 ? 'btn-primary' : 'btn-outline-secondary'"
+                      (click)="openDetail(d)">
+                <i class="bi" [ngClass]="d.status === 0 ? 'bi-gavel me-1' : 'bi-eye me-1'"></i>
+                {{ d.status === 0 ? 'Phân xử' : 'Xem chi tiết' }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Dispute Resolution Modal -->
+<div *ngIf="selectedDispute" class="modal fade show d-block" style="background: rgba(0,0,0,0.55); z-index: 1060;">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content border-0 rounded-4 shadow-lg">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-shield-exclamation text-danger me-2"></i>
+          Chi tiết Khiếu nại #{{ selectedDispute.dispute_id }} (Đơn #{{ selectedDispute.order_id }})
+        </h5>
+        <button type="button" class="btn-close" (click)="closeDetail()"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <div class="p-3 bg-light rounded-3 h-100 small">
+              <div class="text-muted mb-1">Thông tin giao dịch</div>
+              <div><strong>Người mua:</strong> {{ selectedDispute.buyer_name || ('User #' + selectedDispute.buyer_id) }}</div>
+              <div><strong>Người bán:</strong> {{ selectedDispute.seller_name || ('Seller #' + selectedDispute.seller_id) }}</div>
+              <div><strong>Sản phẩm:</strong> {{ selectedDispute.product_titles?.join(', ') || '—' }}</div>
+              <div><strong>Giá trị đơn:</strong> <span class="text-danger fw-bold">{{ selectedDispute.order_final_amount | number:'1.0-0' }} đ</span></div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="p-3 bg-light rounded-3 h-100 small">
+              <div class="text-muted mb-1">Nội dung khiếu nại</div>
+              <div class="fw-bold mb-1">{{ selectedDispute.reason }}</div>
+              <p class="mb-2">{{ selectedDispute.description || 'Không có mô tả chi tiết.' }}</p>
+              <div *ngIf="selectedDispute.evidence_urls?.length">
+                <strong>Bằng chứng đính kèm ({{ selectedDispute.evidence_urls.length }}):</strong>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                  <a *ngFor="let url of selectedDispute.evidence_urls" [href]="getEvidenceUrl(url)" target="_blank" rel="noopener noreferrer" title="Xem ảnh gốc">
+                    <img [src]="getEvidenceUrl(url)" alt="Bằng chứng khiếu nại" class="rounded border bg-white shadow-sm" style="width: 84px; height: 84px; object-fit: cover;">
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold small">Ghi chú phân xử *</label>
+          <textarea
+            class="form-control"
+            rows="3"
+            [readonly]="selectedDispute.status !== 0"
+            [(ngModel)]="resolutionNote"
+            placeholder="Nhập kết luận sau khi kiểm tra bằng chứng của Người mua và Người bán..."></textarea>
+        </div>
+
+        <div *ngIf="selectedDispute.status === 0" class="alert alert-warning small rounded-3 mb-0">
+          <i class="bi bi-info-circle-fill me-1"></i>
+          <strong>Lưu ý Escrow:</strong>
+          Chọn <em>Hoàn tiền Buyer</em> sẽ cộng lại số tiền vào ví Buyer, hoàn tồn kho và trừ 15 điểm uy tín của Seller.
+          Chọn <em>Giải ngân Seller</em> sẽ chuyển tiền Escrow cho Seller và đóng đơn thành Hoàn tất.
+        </div>
+      </div>
+
+      <div class="modal-footer border-0 pt-0">
+        <button class="btn btn-light rounded-pill px-4" (click)="closeDetail()">Đóng</button>
+        <ng-container *ngIf="selectedDispute.status === 0">
+          <button
+            class="btn btn-danger rounded-pill px-4 fw-bold"
+            [disabled]="isSubmitting || !resolutionNote.trim()"
+            (click)="resolve(1)">
+            <span *ngIf="isSubmitting" class="spinner-border spinner-border-sm me-1"></span>
+            Chấp nhận Hoàn tiền cho Buyer
+          </button>
+          <button
+            class="btn btn-success rounded-pill px-4 fw-bold"
+            [disabled]="isSubmitting || !resolutionNote.trim()"
+            (click)="resolve(2)">
+            <span *ngIf="isSubmitting" class="spinner-border spinner-border-sm me-1"></span>
+            Từ chối & Giải ngân cho Seller
+          </button>
+        </ng-container>
+      </div>
+    </div>
+  </div>
+</div>

@@ -4,6 +4,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, aliased, joinedload
 
 from app.core.constants import (
+    DisputeStatus,
     ProductStatus,
     ReportStatus,
     RoleId,
@@ -11,7 +12,7 @@ from app.core.constants import (
     TRUST_PENALTY_REVIEW_REMOVAL,
 )
 from app.core.exceptions import BadRequestError, NotFoundError
-from app.models import Product, ProductReport, Review, User, UserRole, ViolationLog
+from app.models import Dispute, Product, ProductReport, Review, User, UserRole, ViolationLog
 from app.schemas.moderation import ModeratorStats
 
 TRUST_PENALTY = float(TRUST_PENALTY_PRODUCT_REMOVAL)
@@ -32,6 +33,9 @@ class CRUDModerator:
             .scalar(),
             pending_reports=db.query(func.count(ProductReport.report_id))
             .filter(ProductReport.status == ReportStatus.PENDING)
+            .scalar(),
+            pending_disputes=db.query(func.count(Dispute.dispute_id))
+            .filter(Dispute.status == DisputeStatus.PENDING)
             .scalar(),
             manageable_users=users.count(),
             locked_users=users.filter(User.is_active == False).count(),

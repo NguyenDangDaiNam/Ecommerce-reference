@@ -14,6 +14,7 @@ export class ModeratorDashboardComponent implements OnInit {
   stats = {
     pending_products: 0,
     pending_reports: 0,
+    pending_disputes: 0,
     manageable_users: 0,
     locked_users: 0
   };
@@ -29,7 +30,7 @@ export class ModeratorDashboardComponent implements OnInit {
   }
 
   get totalTasks(): number {
-    return this.stats.pending_products + this.stats.pending_reports;
+    return this.stats.pending_products + this.stats.pending_reports + (this.stats.pending_disputes || 0);
   }
 
   loadDashboard(): void {

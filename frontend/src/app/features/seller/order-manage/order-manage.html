@@ -174,6 +174,44 @@
             </div>
           </div>
 
+          <!-- Thông tin Khiếu nại từ Người mua (nếu có) -->
+          <div *ngIf="selectedOrder.disputes?.length" class="card border-danger shadow-sm mb-4 bg-white">
+            <div class="card-header bg-danger bg-opacity-10 border-danger border-opacity-25 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <h6 class="fw-bold text-danger mb-0">
+                <i class="bi bi-exclamation-octagon-fill me-2"></i>Chi tiết Khiếu nại từ Người mua
+              </h6>
+              <span class="badge" [ngClass]="getDisputeStatusLabel(selectedOrder.disputes[0].status).cls">
+                {{ getDisputeStatusLabel(selectedOrder.disputes[0].status).label }}
+              </span>
+            </div>
+            <div class="card-body p-4">
+              <div *ngFor="let disp of selectedOrder.disputes; let last = last" [class.mb-3]="!last" [class.pb-3]="!last" [class.border-bottom]="!last">
+                <div class="mb-2">
+                  <strong class="text-muted small">Lý do khiếu nại:</strong>
+                  <div class="fw-bold text-dark">{{ disp.reason }}</div>
+                </div>
+                <div class="mb-2" *ngIf="disp.description">
+                  <strong class="text-muted small">Mô tả chi tiết:</strong>
+                  <div class="text-dark small">{{ disp.description }}</div>
+                </div>
+                <div class="mb-2 small text-muted">
+                  Gửi lúc: {{ disp.created_at | date:'dd/MM/yyyy HH:mm' }}
+                </div>
+                <div *ngIf="disp.evidence_urls?.length" class="mt-2">
+                  <strong class="text-muted small d-block mb-2">Ảnh minh chứng ({{ disp.evidence_urls.length }}):</strong>
+                  <div class="d-flex flex-wrap gap-2">
+                    <a *ngFor="let url of disp.evidence_urls" [href]="getEvidenceUrl(url)" target="_blank" rel="noopener noreferrer" title="Xem ảnh gốc">
+                      <img [src]="getEvidenceUrl(url)" alt="Ảnh minh chứng khiếu nại" class="rounded border shadow-sm" style="width: 80px; height: 80px; object-fit: cover;">
+                    </a>
+                  </div>
+                </div>
+                <div *ngIf="disp.resolution_note" class="alert alert-light border mt-3 mb-0 py-2 small">
+                  <strong>Kết luận của Kiểm duyệt viên:</strong> {{ disp.resolution_note }}
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="card border-0 shadow-sm bg-white">
             <div class="card-body p-0">
               <h6 class="fw-bold text-primary p-4 pb-0 mb-3"><i class="bi bi-box-seam me-2"></i> Danh sách sản phẩm</h6>

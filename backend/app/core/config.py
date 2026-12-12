@@ -56,6 +56,14 @@ class Settings(BaseSettings):
     PAYPAL_API_URL: str = "https://api-m.sandbox.paypal.com"
     USD_VND_RATE: int = 25400
 
+    # VietQR (NAPAS 247) + Sandbox webhook
+    VIETQR_BANK_BIN: str = "970422"
+    VIETQR_BANK_NAME: str = "MB Bank (Ngân hàng Quân đội)"
+    VIETQR_ACCOUNT_NO: str = "0123456789"
+    VIETQR_ACCOUNT_NAME: str = "OLDSHOP ESCROW DEMO"
+    VIETQR_WEBHOOK_SECRET: str = ""
+    VIETQR_SANDBOX_MODE: bool = True
+
     # Fraud detection model artifacts (fraud_model.joblib + scaler.joblib)
     FRAUD_MODEL_DIR: Path = BACKEND_DIR / "ml_artifacts"
 

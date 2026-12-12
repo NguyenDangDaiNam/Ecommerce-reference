@@ -27,7 +27,9 @@ export class AdminLayoutComponent {
       items: [
         { path: 'moderator-manage', label: 'Quản lý kiểm duyệt viên', icon: 'bi bi-people' },
         { path: 'category-manage', label: 'Danh mục sản phẩm', icon: 'bi bi-tags' },
-        { path: 'voucher-manage', label: 'Quản lý mã giảm giá', icon: 'bi bi-percent' }
+        { path: 'voucher-manage', label: 'Quản lý mã giảm giá', icon: 'bi bi-percent' },
+        { path: 'reconciliation', label: 'Đối soát Thanh toán', icon: 'bi bi-bank2' },
+        { path: 'dispute-manage', label: 'Khiếu nại & Escrow', icon: 'bi bi-shield-exclamation' }
       ]
     },
     {

@@ -64,6 +64,7 @@ class AdminDashboardStats(BaseModel):
     total_orders: int  # every order that was not cancelled
     pending_products: int
     pending_reports: int
+    pending_disputes: int = 0
     total_revenue: Decimal  # GMV of delivered/completed orders (kept for backward compatibility)
     gmv: Decimal  # same value, explicit name
     platform_revenue: Decimal  # platform fees collected on delivered/completed orders
@@ -72,12 +73,13 @@ class AdminDashboardStats(BaseModel):
 class ModeratorStats(BaseModel):
     pending_products: int
     pending_reports: int
+    pending_disputes: int = 0
     manageable_users: int
     locked_users: int
 
     @property
     def total_tasks(self) -> int:
-        return self.pending_products + self.pending_reports
+        return self.pending_products + self.pending_reports + self.pending_disputes
 
 
 class RevenuePoint(BaseModel):

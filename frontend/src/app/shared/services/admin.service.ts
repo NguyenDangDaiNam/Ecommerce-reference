@@ -128,4 +128,22 @@ export class AdminService {
   restoreCategory(categoryId: number): Observable<any> {
     return this.http.post(`${this.apiUrl}/categories/${categoryId}/restore`, {});
   }
+
+  // Payment Reconciliation
+  getReconciliation(filterMode: 'all' | 'pending' | 'overdue' | 'escrow' = 'all'): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/admin/reconciliation`, {
+      params: { filter_mode: filterMode }
+    });
+  }
+
+  confirmReconciliationPayment(
+    orderId: number,
+    payload: { provider_transaction_id?: string; note: string }
+  ): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/admin/reconciliation/${orderId}/confirm-payment`, payload);
+  }
+
+  expireOverdueOrders(): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/admin/reconciliation/expire-overdue`, {});
+  }
 }

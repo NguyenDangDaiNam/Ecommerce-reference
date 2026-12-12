@@ -1,12 +1,15 @@
+import json
 import logging
+import uuid
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import any_user, customer, get_current_admin, get_current_moderator, get_db
+from app.core.config import settings
 from app.core.constants import OrderStatus, PaymentStatus, RoleId, TransactionStatus
 from app.crud.order import calculate_discount, crud_order
 from app.crud.shopping_cart import crud_cart
@@ -22,10 +25,20 @@ from app.schemas import (
     PaymentMethodResponse,
     ShippingEstimateRequest,
     ShippingEstimateResponse,
+    VietQRInfoResponse,
+    VietQRWebhookPayload,
+    VietQRWebhookResponse,
     VoucherCheckResponse,
 )
 from app.services import paypal
 from app.services.fraud_detection import issue_fraud_challenge, score_transaction, verify_fraud_challenge
+from app.services.storage import save_image
+from app.services.vietqr import (
+    build_transfer_memo,
+    build_vietqr_image_url,
+    sign_webhook_payload,
+    verify_webhook_signature,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -160,16 +173,31 @@ def get_orders_by_group(
     return orders
 
 
+@router.post("/disputes/upload-evidence")
+async def upload_dispute_evidence(
+    files: list[UploadFile] = File(...),
+    current_user: User = Depends(customer),
+):
+    """Upload up to 4 evidence images for a buyer dispute (stored in /media/disputes/)."""
+    if not files:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Vui lòng chọn ít nhất 1 ảnh minh chứng.")
+    if len(files) > 4:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tối đa 4 ảnh minh chứng cho mỗi lần tải lên.")
+    urls: list[str] = []
+    for file in files:
+        prefix = f"u{current_user.user_id}_{uuid.uuid4().hex[:8]}"
+        url = await save_image(file, folder="disputes", prefix=prefix)
+        urls.append(url)
+    return {"urls": urls}
+
+
 @router.get("/disputes", response_model=list[DisputeResponse])
 def list_disputes(
     status_filter: int | None = Query(None, ge=0, le=2),
     moderator: User = Depends(get_current_moderator),
     db: Session = Depends(get_db),
 ):
-    query = db.query(Dispute)
-    if status_filter is not None:
-        query = query.filter(Dispute.status == status_filter)
-    return query.order_by(Dispute.created_at.desc()).all()
+    return crud_order.list_disputes_enriched(db, status_filter=status_filter)
 
 
 @router.post("/disputes/{dispute_id}/resolve", response_model=DisputeResponse)
@@ -188,6 +216,51 @@ def resolve_dispute(
     )
 
 
+@router.post("/webhooks/vietqr", response_model=VietQRWebhookResponse)
+async def vietqr_webhook(
+    request: Request,
+    x_vietqr_signature: str | None = Header(default=None, alias="X-VietQR-Signature"),
+    db: Session = Depends(get_db),
+):
+    """Receive bank transfer notifications secured with HMAC-SHA256 + idempotency_key."""
+    raw_body = await request.body()
+    if not verify_webhook_signature(raw_body, x_vietqr_signature):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Chữ ký webhook không hợp lệ (invalid X-VietQR-Signature).",
+        )
+    try:
+        body_dict = json.loads(raw_body.decode("utf-8"))
+        payload = VietQRWebhookPayload.model_validate(body_dict)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Payload webhook không hợp lệ: {exc}") from exc
+
+    orders, idempotent = crud_order.confirm_online_payment(
+        db=db,
+        order_id=payload.order_id,
+        amount=payload.amount,
+        idempotency_key=payload.idempotency_key,
+        provider_transaction_id=payload.provider_transaction_id,
+        webhook_payload=body_dict,
+    )
+    order_ids = [o.order_id for o in orders]
+    logger.info(
+        "VietQR webhook processed",
+        extra={"order_ids": order_ids, "idempotent": idempotent, "idempotency_key": payload.idempotency_key},
+    )
+    return VietQRWebhookResponse(
+        status="already_processed" if idempotent else "ok",
+        idempotent=idempotent,
+        order_ids=order_ids,
+        payment_status=orders[0].payment_status if orders else PaymentStatus.PAID_ESCROW_HELD,
+        message=(
+            "Giao dịch đã được ghi nhận trước đó (idempotent)."
+            if idempotent
+            else "Đã xác nhận thanh toán VietQR và đưa tiền vào ví Escrow đảm bảo."
+        ),
+    )
+
+
 @router.get("", response_model=list[OrderResponse])
 def list_orders(
     skip: int = Query(0, ge=0),
@@ -197,6 +270,101 @@ def list_orders(
     db: Session = Depends(get_db),
 ):
     return crud_order.get_by_buyer(db, current_user.user_id, status=status_filter, skip=skip, limit=limit)
+
+
+@router.get("/{order_id}/vietqr", response_model=VietQRInfoResponse)
+def get_vietqr_info(
+    order_id: int,
+    current_user: User = Depends(any_user),
+    db: Session = Depends(get_db),
+):
+    order, is_admin, _ = _get_order_for(db, order_id, current_user)
+    if not (is_admin or order.buyer_id == current_user.user_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permission denied")
+
+    group_orders = crud_order.get_group_orders_for_payment(db, order)
+    primary_id = group_orders[0].order_id
+    total_amount = sum((Decimal(str(o.final_amount)) for o in group_orders), Decimal("0"))
+    memo = build_transfer_memo(primary_id)
+    now = datetime.utcnow()
+    is_expired = bool(
+        order.order_status == OrderStatus.PENDING
+        and order.payment_status == PaymentStatus.UNPAID
+        and order.payment_expires_at
+        and order.payment_expires_at < now
+    )
+    return VietQRInfoResponse(
+        order_id=primary_id,
+        related_order_ids=[o.order_id for o in group_orders],
+        bank_bin=settings.VIETQR_BANK_BIN,
+        bank_name=settings.VIETQR_BANK_NAME,
+        account_no=settings.VIETQR_ACCOUNT_NO,
+        account_name=settings.VIETQR_ACCOUNT_NAME,
+        amount=total_amount,
+        transfer_memo=memo,
+        qr_image_url=build_vietqr_image_url(total_amount, memo),
+        order_status=order.order_status,
+        payment_status=order.payment_status,
+        payment_expires_at=order.payment_expires_at,
+        is_expired=is_expired,
+        sandbox_mode=settings.VIETQR_SANDBOX_MODE,
+    )
+
+
+@router.post("/{order_id}/vietqr/simulate-payment", response_model=VietQRWebhookResponse)
+def simulate_vietqr_payment(
+    order_id: int,
+    current_user: User = Depends(any_user),
+    db: Session = Depends(get_db),
+):
+    """Sandbox helper: builds a signed VietQR webhook payload and runs the exact webhook pipeline."""
+    if not settings.VIETQR_SANDBOX_MODE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Chế độ mô phỏng Sandbox đang tắt ở môi trường này.",
+        )
+    order, is_admin, _ = _get_order_for(db, order_id, current_user)
+    if not (is_admin or order.buyer_id == current_user.user_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permission denied")
+
+    group_orders = crud_order.get_group_orders_for_payment(db, order)
+    primary_id = group_orders[0].order_id
+    total_amount = sum((Decimal(str(o.final_amount)) for o in group_orders), Decimal("0"))
+    memo = build_transfer_memo(primary_id)
+
+    payload_dict = {
+        "idempotency_key": f"vietqr-sandbox-ord-{primary_id}",
+        "order_id": primary_id,
+        "amount": float(total_amount),
+        "provider_transaction_id": f"FT-SANDBOX-{primary_id}",
+        "transfer_memo": memo,
+        "paid_at": datetime.utcnow().isoformat() + "Z",
+        "sandbox_simulated": True,
+    }
+    raw_bytes = json.dumps(payload_dict, separators=(",", ":")).encode("utf-8")
+    sig = sign_webhook_payload(raw_bytes)
+    if not verify_webhook_signature(raw_bytes, sig):
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Sandbox HMAC verification failed")
+
+    orders, idempotent = crud_order.confirm_online_payment(
+        db=db,
+        order_id=primary_id,
+        amount=total_amount,
+        idempotency_key=payload_dict["idempotency_key"],
+        provider_transaction_id=payload_dict["provider_transaction_id"],
+        webhook_payload={**payload_dict, "hmac_signature": sig},
+    )
+    return VietQRWebhookResponse(
+        status="already_processed" if idempotent else "ok",
+        idempotent=idempotent,
+        order_ids=[o.order_id for o in orders],
+        payment_status=orders[0].payment_status if orders else PaymentStatus.PAID_ESCROW_HELD,
+        message=(
+            "Giao dịch Sandbox này đã được xác nhận trước đó (idempotent)."
+            if idempotent
+            else "Mô phỏng ngân hàng báo có thành công! Tiền đã vào ví Escrow và đơn hàng đã được xác nhận."
+        ),
+    )
 
 
 @router.get("/{order_id}", response_model=OrderWithDetailsResponse)

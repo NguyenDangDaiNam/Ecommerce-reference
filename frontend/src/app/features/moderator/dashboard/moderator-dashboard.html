@@ -52,7 +52,7 @@
             <div class="icon-box bg-success-light"><i class="bi bi-clipboard-data-fill text-success"></i></div>
           </div>
           <h2 class="fw-bold mb-0 text-dark">{{ totalTasks }}</h2>
-          <span class="text-success small fw-medium"><i class="bi bi-check2-all me-1"></i>Duyệt SP + Báo cáo</span>
+          <span class="text-success small fw-medium"><i class="bi bi-check2-all me-1"></i>SP + Báo cáo + Khiếu nại ({{ stats.pending_disputes || 0 }})</span>
         </div>
       </div>
     </div>
@@ -92,6 +92,16 @@
               <div>
                 <p class="mb-0 fw-bold text-dark small">Báo cáo vi phạm</p>
                 <span class="text-muted extra-small">Đang có <strong class="text-danger">{{ stats.pending_reports }}</strong> báo cáo cần xử lý</span>
+              </div>
+            </div>
+            <div class="list-group-item px-0 border-0 d-flex align-items-center mb-2">
+              <i class="bi bi-shield-exclamation text-danger me-3 fs-5"></i>
+              <div>
+                <p class="mb-0 fw-bold text-dark small">Khiếu nại &amp; Tranh chấp Escrow</p>
+                <span class="text-muted extra-small">
+                  Đang có <strong class="text-danger">{{ stats.pending_disputes || 0 }}</strong> khiếu nại chờ phân xử ·
+                  <a [routerLink]="['/moderator', 'dispute-manage']" class="text-decoration-none fw-bold">Xử lý ngay</a>
+                </span>
               </div>
             </div>
             <div class="list-group-item px-0 border-0 d-flex align-items-center">

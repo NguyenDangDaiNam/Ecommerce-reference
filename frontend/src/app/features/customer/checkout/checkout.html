@@ -88,11 +88,28 @@
                 <label for="checkout-pay-cod" class="visually-hidden">Thanh toán khi nhận hàng (COD)</label>
                 <input id="checkout-pay-cod" class="form-check-input" type="radio" [disabled]="isCodBlocked" [checked]="selectedPaymentMethodId === PAYMENT.COD">
               </div>
+              <div class="payment-item p-3 border rounded-4 d-flex align-items-center cursor-pointer transition-all"
+                   [class.active]="selectedPaymentMethodId === PAYMENT.VIETQR"
+                   (click)="selectPaymentMethod(PAYMENT.VIETQR)" tabindex="0" role="button" (keydown)="$event.key === 'Enter' && selectPaymentMethod(PAYMENT.VIETQR)">
+                <i class="bi bi-qr-code-scan fs-4 me-3 text-success"></i>
+                <div class="grow">
+                  <b>Chuyển khoản VietQR (NAPAS 247)</b>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle ms-2">Khuyên dùng · Escrow</span>
+                  <div class="small text-muted">Quét mã QR ngân hàng tự động điền số tiền & nội dung. Giữ kho 15 phút.</div>
+                </div>
+                <label for="checkout-pay-vietqr" class="visually-hidden">Thanh toán qua VietQR</label>
+                <input id="checkout-pay-vietqr" class="form-check-input" type="radio" [checked]="selectedPaymentMethodId === PAYMENT.VIETQR">
+              </div>
               <div class="payment-item p-3 border rounded-4 d-flex align-items-center cursor-pointer transition-all" 
                    [class.active]="selectedPaymentMethodId === PAYMENT.PAYPAL" 
                    (click)="selectPaymentMethod(PAYMENT.PAYPAL)" tabindex="0" role="button" (keydown)="$event.key === 'Enter' && selectPaymentMethod(PAYMENT.PAYPAL)">
                 <i class="bi bi-paypal fs-4 me-3 text-info"></i>
-                <div class="grow"><b>PayPal</b></div>
+                <div class="grow">
+                  <b>PayPal</b>
+                  <span class="badge bg-secondary-subtle text-secondary ms-2">
+                    {{ isPaypalAvailable ? 'Sandbox' : 'Tạm tắt ở Local' }}
+                  </span>
+                </div>
                 <label for="checkout-pay-paypal" class="visually-hidden">Thanh toán qua PayPal</label>
                 <input id="checkout-pay-paypal" class="form-check-input" type="radio" [checked]="selectedPaymentMethodId === PAYMENT.PAYPAL">
               </div>
@@ -179,14 +196,28 @@
             </ul>
 
             <div class="action-buttons">
-              <!-- Nút COD -->
+              <!-- Nút COD / VietQR -->
               <button *ngIf="selectedPaymentMethodId !== PAYMENT.PAYPAL" (click)="placeOrder()" [disabled]="isSubmitting || !selectedAddressId" class="btn btn-warning btn-lg w-100 rounded-pill fw-bold shadow-sm">
-                <span *ngIf="!isSubmitting">XÁC NHẬN ĐẶT HÀNG</span>
+                <span *ngIf="!isSubmitting">
+                  {{ selectedPaymentMethodId === PAYMENT.VIETQR ? 'TẠO MÃ VIETQR THANH TOÁN' : 'XÁC NHẬN ĐẶT HÀNG' }}
+                </span>
                 <span *ngIf="isSubmitting" class="spinner-border spinner-border-sm"></span>
               </button>
               
               <!-- Nút PayPal -->
               <div [style.display]="selectedPaymentMethodId === PAYMENT.PAYPAL ? 'block' : 'none'" class="paypal-render-area">
+                <div *ngIf="!isPaypalAvailable" class="alert alert-warning rounded-4 small mb-0">
+                  <div class="fw-bold mb-1">
+                    <i class="bi bi-info-circle-fill me-1"></i>PayPal Sandbox đang tạm tắt ở Local
+                  </div>
+                  <p class="mb-2">
+                    Môi trường local chưa cấu hình <code>PAYPAL_CLIENT_ID</code> / SDK PayPal bị chặn bởi CSP.
+                    Vui lòng dùng <strong>VietQR (NAPAS 247 · Escrow)</strong> hoặc <strong>COD</strong>.
+                  </p>
+                  <button type="button" class="btn btn-success btn-sm w-100 rounded-pill fw-bold" (click)="selectPaymentMethod(PAYMENT.VIETQR)">
+                    <i class="bi bi-qr-code-scan me-1"></i>Chuyển sang VietQR (Khuyên dùng)
+                  </button>
+                </div>
                 <div id="paypal-button-container"></div>
               </div>
             </div>
@@ -199,6 +230,114 @@
             <a [routerLink]="isBuyNowMode ? '/shop' : '/customer/cart'" class="btn btn-link w-100 text-muted mt-2 text-decoration-none small">
               {{ isBuyNowMode ? 'Quay lại cửa hàng' : 'Quay lại giỏ hàng' }}
             </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Modal Thanh toán VietQR (NAPAS 247 + Sandbox Webhook) -->
+  <div *ngIf="showVietqrModal && vietqrInfo" class="modal fade show d-block" style="background: rgba(0,0,0,0.6); z-index: 1060;">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+        <div class="modal-header bg-success text-white border-0 py-3">
+          <div>
+            <h5 class="modal-title fw-bold mb-0">
+              <i class="bi bi-qr-code-scan me-2"></i>Thanh toán VietQR · Ví đảm bảo Escrow
+            </h5>
+            <small class="opacity-75">
+              Đơn hàng: #{{ vietqrInfo.related_order_ids?.join(', #') || vietqrInfo.order_id }}
+            </small>
+          </div>
+          <span class="badge bg-light text-danger fs-6 px-3 py-2 rounded-pill">
+            <i class="bi bi-clock-history me-1"></i>{{ vietqrCountdownText }}
+          </span>
+        </div>
+
+        <div class="modal-body p-4">
+          <div *ngIf="vietqrInfo.is_expired" class="alert alert-danger rounded-3 mb-3">
+            <i class="bi bi-exclamation-octagon-fill me-2"></i>
+            Mã QR đã quá thời hạn giữ kho 15 phút. Nếu bạn đã chuyển khoản, vui lòng giữ biên lai để Admin đối soát thủ công.
+          </div>
+
+          <div class="row g-4 align-items-center">
+            <div class="col-md-5 text-center">
+              <div class="p-3 bg-light rounded-4 border d-inline-block">
+                <img
+                  *ngIf="!vietqrImageError"
+                  [src]="vietqrInfo.qr_image_url"
+                  (error)="vietqrImageError = true"
+                  alt="Mã thanh toán VietQR"
+                  class="img-fluid rounded-3"
+                  style="max-width: 240px;">
+                <div *ngIf="vietqrImageError" class="p-3 text-muted small" style="width: 220px;">
+                  <i class="bi bi-wifi-off fs-2 d-block mb-2 text-warning"></i>
+                  Không tải được ảnh QR từ <code>img.vietqr.io</code> (kiểm tra kết nối mạng). Bạn vẫn có thể chuyển khoản theo thông tin bên phải hoặc bấm nút Giả lập Sandbox.
+                </div>
+              </div>
+              <div class="small text-muted mt-2">
+                <i class="bi bi-shield-check text-success me-1"></i>Chuẩn VietQR (NAPAS 247)
+              </div>
+            </div>
+
+            <div class="col-md-7">
+              <ul class="list-group list-group-flush mb-3">
+                <li class="list-group-item px-0 d-flex justify-content-between">
+                  <span class="text-muted">Ngân hàng</span>
+                  <strong>{{ vietqrInfo.bank_name }}</strong>
+                </li>
+                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                  <span class="text-muted">Số tài khoản</span>
+                  <span>
+                    <strong class="font-monospace me-2">{{ vietqrInfo.account_no }}</strong>
+                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" (click)="copyText(vietqrInfo.account_no, 'số tài khoản')">Copy</button>
+                  </span>
+                </li>
+                <li class="list-group-item px-0 d-flex justify-content-between">
+                  <span class="text-muted">Chủ tài khoản</span>
+                  <strong>{{ vietqrInfo.account_name }}</strong>
+                </li>
+                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                  <span class="text-muted">Số tiền chính xác</span>
+                  <span>
+                    <strong class="text-danger fs-5 me-2">{{ vietqrInfo.amount | number:'1.0-0' }} đ</strong>
+                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" (click)="copyText(vietqrInfo.amount.toString(), 'số tiền')">Copy</button>
+                  </span>
+                </li>
+                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                  <span class="text-muted">Nội dung CK</span>
+                  <span>
+                    <code class="fw-bold text-primary fs-6 me-2">{{ vietqrInfo.transfer_memo }}</code>
+                    <button class="btn btn-sm btn-outline-primary py-0 px-2" (click)="copyText(vietqrInfo.transfer_memo, 'nội dung chuyển khoản')">Copy</button>
+                  </span>
+                </li>
+              </ul>
+
+              <div class="alert alert-info small rounded-3 py-2 mb-3">
+                <i class="bi bi-arrow-repeat me-1"></i>
+                Hệ thống đang tự động lắng nghe Webhook ngân hàng mỗi 3 giây. Tiền được giữ trong <strong>OldShop Escrow</strong> cho đến khi bạn nhận hàng.
+              </div>
+
+              <div *ngIf="vietqrInfo.sandbox_mode" class="p-3 bg-warning-subtle border border-warning rounded-4 mb-3">
+                <div class="small fw-bold text-dark mb-2">
+                  <i class="bi bi-terminal me-1"></i>Chế độ Demo / Sandbox (Không trừ tiền thật)
+                </div>
+                <button
+                  class="btn btn-success w-100 fw-bold rounded-pill mb-2"
+                  [disabled]="isSimulatingVietqr || vietqrInfo.is_expired"
+                  (click)="simulateVietqrPayment()">
+                  <span *ngIf="isSimulatingVietqr" class="spinner-border spinner-border-sm me-2"></span>
+                  <i *ngIf="!isSimulatingVietqr" class="bi bi-check-circle-fill me-2"></i>
+                  Giả lập Ngân hàng báo có (Webhook HMAC)
+                </button>
+                <div class="small text-muted">
+                  Bấm để mô phỏng ngân hàng gửi Webhook có chữ ký HMAC-SHA256 & <code>idempotency_key</code> về máy chủ.
+                </div>
+              </div>
+
+              <button class="btn btn-outline-secondary w-100 rounded-pill btn-sm" (click)="leaveVietqrForReconcile()">
+                Đóng & Xem trong Lịch sử đơn (Để Admin đối soát thủ công)
+              </button>
+            </div>
           </div>
         </div>
       </div>

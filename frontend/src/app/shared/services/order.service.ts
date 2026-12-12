@@ -78,4 +78,32 @@ export class OrderService {
   openDispute(orderId: number, payload: { reason: string; description?: string; evidence_urls?: string[] }): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/${orderId}/disputes`, payload);
   }
+
+  uploadDisputeEvidence(files: File[]): Observable<{ urls: string[] }> {
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append('files', file);
+    }
+    return this.http.post<{ urls: string[] }>(`${this.apiUrl}/disputes/upload-evidence`, formData);
+  }
+
+  getVietQRInfo(orderId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/${orderId}/vietqr`);
+  }
+
+  simulateVietQRPayment(orderId: number): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/${orderId}/vietqr/simulate-payment`, {});
+  }
+
+  getDisputes(statusFilter?: number | null): Observable<any[]> {
+    const params: Record<string, string> = {};
+    if (statusFilter !== null && statusFilter !== undefined) {
+      params['status_filter'] = String(statusFilter);
+    }
+    return this.http.get<any[]>(`${this.apiUrl}/disputes`, { params });
+  }
+
+  resolveDispute(disputeId: number, payload: { status: number; resolution_note?: string }): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/disputes/${disputeId}/resolve`, payload);
+  }
 }

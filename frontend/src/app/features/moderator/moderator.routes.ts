@@ -31,6 +31,10 @@ export const moderatorRoutes: Routes = [
         loadComponent: () => import('./review-manage/review-manage').then(m => m.ReviewManageComponent)
       },
       {
+        path: 'dispute-manage',
+        loadComponent: () => import('./dispute-manage/dispute-manage').then(m => m.DisputeManageComponent)
+      },
+      {
         path: '**',
         redirectTo: 'dashboard'
       }

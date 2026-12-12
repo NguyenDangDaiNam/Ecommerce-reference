@@ -4,12 +4,12 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.constants import OrderStatus, ProductStatus, ReportStatus, RoleId
+from app.core.constants import DisputeStatus, OrderStatus, ProductStatus, ReportStatus, RoleId
 from app.core.exceptions import BadRequestError
 from app.core.security import hash_password
 from app.crud.stats import revenue_series
 from app.crud.user import new_random_key
-from app.models import Order, Product, ProductReport, Role, SystemFeedback, User
+from app.models import Dispute, Order, Product, ProductReport, Role, SystemFeedback, User
 from app.schemas import AdminDashboardStats, SystemFeedbackCreate, UserCreate
 
 logger = logging.getLogger(__name__)
@@ -34,6 +34,9 @@ class CRUDAdmin:
             .scalar(),
             pending_reports=db.query(func.count(ProductReport.report_id))
             .filter(ProductReport.status == ReportStatus.PENDING)
+            .scalar(),
+            pending_disputes=db.query(func.count(Dispute.dispute_id))
+            .filter(Dispute.status == DisputeStatus.PENDING)
             .scalar(),
             total_revenue=gmv,
             gmv=gmv,

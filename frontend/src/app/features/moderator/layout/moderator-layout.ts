@@ -27,7 +27,8 @@ export class ModeratorLayoutComponent {
       items: [
         { path: 'user-manage', label: 'Quản lý người dùng', icon: 'bi bi-people' },
         { path: 'product-manage', label: 'Kiểm duyệt sản phẩm', icon: 'bi bi-box-seam' },
-        { path: 'review-manage', label: 'Quản lý báo cáo vi phạm', icon: 'bi-box-arrow-in-down' },
+        { path: 'review-manage', label: 'Quản lý báo cáo vi phạm', icon: 'bi bi-flag' },
+        { path: 'dispute-manage', label: 'Khiếu nại & Escrow', icon: 'bi bi-shield-exclamation' },
         { path: 'profile', label: 'Thông tin cá nhân', icon: 'bi bi-person' }
       ]
     }

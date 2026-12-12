@@ -33,6 +33,14 @@ export const adminRoutes: Routes = [
       {
         path: 'voucher-manage',
         loadComponent: () => import('./voucher-manage/voucher-manage').then(m => m.VoucherManageComponent)
+      },
+      {
+        path: 'reconciliation',
+        loadComponent: () => import('./reconciliation/reconciliation').then(m => m.AdminReconciliationComponent)
+      },
+      {
+        path: 'dispute-manage',
+        loadComponent: () => import('../moderator/dispute-manage/dispute-manage').then(m => m.DisputeManageComponent)
       }
     ]
   }

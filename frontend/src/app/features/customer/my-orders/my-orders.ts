@@ -108,23 +108,61 @@ export class MyOrdersComponent implements OnInit {
     this.disputeOrderId.set(orderId);
     this.disputeReason = '';
     this.disputeDescription = '';
+    this.disputeEvidenceUrls = [];
     this.showDisputeModal.set(true);
   }
 
   closeDisputeModal() {
     this.showDisputeModal.set(false);
     this.disputeOrderId.set(null);
+    this.disputeEvidenceUrls = [];
+  }
+
+  disputeEvidenceUrls: string[] = [];
+  isUploadingEvidence = signal(false);
+
+  onEvidenceFilesSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files || []);
+    input.value = '';
+    if (!files.length) return;
+
+    const remaining = 4 - this.disputeEvidenceUrls.length;
+    if (remaining <= 0) {
+      this.uiService.showError('Tối đa 4 ảnh minh chứng.');
+      return;
+    }
+    const batch = files.slice(0, remaining);
+    this.isUploadingEvidence.set(true);
+    this.orderService.uploadDisputeEvidence(batch).subscribe({
+      next: (res) => {
+        this.isUploadingEvidence.set(false);
+        this.disputeEvidenceUrls = [...this.disputeEvidenceUrls, ...(res.urls || [])];
+      },
+      error: (err) => {
+        this.isUploadingEvidence.set(false);
+        this.uiService.showError(extractErrorMessage(err, 'Không thể tải ảnh minh chứng'), 'Lỗi');
+      }
+    });
+  }
+
+  removeEvidence(index: number) {
+    this.disputeEvidenceUrls = this.disputeEvidenceUrls.filter((_, i) => i !== index);
+  }
+
+  getEvidenceUrl(url: string): string {
+    return mediaUrl(url, 'assets/images/placeholder.png');
   }
 
   submitDispute() {
     const orderId = this.disputeOrderId();
-    if (!orderId || !this.disputeReason.trim() || this.isSubmittingDispute()) return;
+    if (!orderId || !this.disputeReason.trim() || this.isSubmittingDispute() || this.isUploadingEvidence()) return;
 
     this.isSubmittingDispute.set(true);
     this.orderService.openDispute(orderId, {
       reason: this.disputeReason.trim(),
       description: this.disputeDescription.trim() || undefined,
-      evidence_urls: []
+      evidence_urls: this.disputeEvidenceUrls
     }).subscribe({
       next: () => {
         this.isSubmittingDispute.set(false);

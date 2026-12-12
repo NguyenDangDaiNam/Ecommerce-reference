@@ -426,6 +426,243 @@ class CRUDOrder(CRUDBase[Order]):
             db.commit()
         return len(expired)
 
+    def get_group_orders_for_payment(self, db: Session, order: Order) -> list[Order]:
+        """Return all non-deleted sibling orders in the same checkout group (or just [order])."""
+        if not order.checkout_group_id:
+            return [order]
+        siblings = (
+            db.query(Order)
+            .filter(
+                Order.checkout_group_id == order.checkout_group_id,
+                Order.buyer_id == order.buyer_id,
+                Order.payment_method_id == order.payment_method_id,
+                Order.is_deleted == False,
+            )
+            .order_by(Order.order_id.asc())
+            .all()
+        )
+        return siblings or [order]
+
+    def confirm_online_payment(
+        self,
+        db: Session,
+        order_id: int,
+        amount: Decimal,
+        idempotency_key: str,
+        provider_transaction_id: str | None = None,
+        webhook_payload: dict | None = None,
+        allow_overdue: bool = False,
+        single_order_only: bool = False,
+    ) -> tuple[list[Order], bool]:
+        """Idempotently confirm an online payment (VietQR webhook or Admin manual reconcile) into Escrow."""
+        existing_tx = db.query(Transaction).filter(Transaction.idempotency_key == idempotency_key).first()
+        if existing_tx:
+            existing_order = self.get_by_id(db, existing_tx.order_id)
+            if existing_order:
+                orders = [existing_order] if single_order_only else self.get_group_orders_for_payment(db, existing_order)
+                return orders, True
+
+        order = self.get_by_id(db, order_id)
+        if not order:
+            raise NotFoundError("Không tìm thấy đơn hàng.")
+
+        orders = [order] if single_order_only else self.get_group_orders_for_payment(db, order)
+
+        if all(o.payment_status >= PaymentStatus.PAID_ESCROW_HELD for o in orders):
+            return orders, True
+
+        target_orders = [o for o in orders if o.payment_status == PaymentStatus.UNPAID]
+        if not target_orders:
+            return orders, True
+
+        now = datetime.utcnow()
+        for o in target_orders:
+            if o.order_status == OrderStatus.CANCELLED:
+                raise BadRequestError(f"Đơn hàng #{o.order_id} đã bị hủy, không thể xác nhận thanh toán.")
+            if not allow_overdue and o.payment_expires_at and o.payment_expires_at < now:
+                raise BadRequestError(
+                    f"Đơn hàng #{o.order_id} đã quá thời hạn thanh toán 15 phút. "
+                    "Nếu khách đã chuyển tiền, Admin vui lòng xác nhận ở mục Đối soát."
+                )
+
+        expected_total = sum((Decimal(str(o.final_amount)) for o in target_orders), Decimal("0"))
+        if Decimal(str(amount)) + Decimal("1") < expected_total:
+            raise BadRequestError(
+                f"Số tiền thanh toán ({Decimal(str(amount)):,.0f}đ) nhỏ hơn tổng cần thu ({expected_total:,.0f}đ)."
+            )
+
+        buyer = db.get(User, order.buyer_id)
+        balance = buyer.balance if buyer and buyer.balance is not None else Decimal("0")
+
+        for idx, o in enumerate(target_orders):
+            o.payment_status = PaymentStatus.PAID_ESCROW_HELD
+            if o.order_status == OrderStatus.PENDING:
+                o.order_status = OrderStatus.CONFIRMED
+
+            tx_idem = idempotency_key if idx == 0 else f"{idempotency_key}-ord-{o.order_id}"
+            pending_tx = (
+                db.query(Transaction)
+                .filter(
+                    Transaction.order_id == o.order_id,
+                    Transaction.transaction_type == TransactionType.PAYMENT,
+                    Transaction.transaction_status == TransactionStatus.PENDING,
+                )
+                .order_by(Transaction.transaction_id.desc())
+                .first()
+            )
+            if pending_tx:
+                pending_tx.transaction_status = TransactionStatus.SUCCESS
+                pending_tx.provider_transaction_id = provider_transaction_id or pending_tx.reference_number
+                pending_tx.idempotency_key = tx_idem
+                pending_tx.paid_at = now
+                pending_tx.webhook_payload = webhook_payload
+            else:
+                db.add(
+                    Transaction(
+                        order_id=o.order_id,
+                        user_id=o.buyer_id,
+                        payment_method_id=o.payment_method_id,
+                        transaction_type=TransactionType.PAYMENT,
+                        amount=o.final_amount,
+                        balance_before=balance,
+                        balance_after=balance,
+                        provider_transaction_id=provider_transaction_id,
+                        idempotency_key=tx_idem,
+                        paid_at=now,
+                        webhook_payload=webhook_payload,
+                        transaction_status=TransactionStatus.SUCCESS,
+                        reference_number=f"VQR-{uuid.uuid4().hex[:8].upper()}-{o.order_id}",
+                        address=o.shipping_address,
+                    )
+                )
+
+        db.commit()
+        for o in target_orders:
+            db.refresh(o)
+        return target_orders, False
+
+    def list_disputes_enriched(self, db: Session, status_filter: int | None = None) -> list[Dispute]:
+        query = (
+            db.query(Dispute)
+            .options(
+                joinedload(Dispute.buyer),
+                joinedload(Dispute.resolver),
+                joinedload(Dispute.order).joinedload(Order.seller),
+                joinedload(Dispute.order).joinedload(Order.order_details).joinedload(OrderDetail.product),
+            )
+        )
+        if status_filter is not None:
+            query = query.filter(Dispute.status == status_filter)
+        disputes = query.order_by(Dispute.created_at.desc(), Dispute.dispute_id.desc()).all()
+        for d in disputes:
+            d.buyer_name = d.buyer.full_name if d.buyer else None
+            d.resolver_name = d.resolver.full_name if d.resolver else None
+            if d.order:
+                d.seller_id = d.order.seller_id
+                d.seller_name = d.order.seller.full_name if d.order.seller else None
+                d.order_final_amount = d.order.final_amount
+                d.order_status = d.order.order_status
+                d.payment_status = d.order.payment_status
+                d.product_titles = [
+                    od.product.title for od in (d.order.order_details or []) if od.product and od.product.title
+                ]
+        return disputes
+
+    def get_reconciliation_dashboard(self, db: Session, filter_mode: str = "all") -> dict:
+        from app.services.vietqr import build_transfer_memo
+
+        now = datetime.utcnow()
+        online_orders = (
+            db.query(Order)
+            .join(PaymentMethod, Order.payment_method_id == PaymentMethod.payment_method_id)
+            .options(
+                joinedload(Order.buyer),
+                joinedload(Order.seller),
+                joinedload(Order.payment_method),
+                joinedload(Order.transactions),
+            )
+            .filter(PaymentMethod.is_online == True, Order.is_deleted == False)
+            .order_by(Order.order_date.desc(), Order.order_id.desc())
+            .all()
+        )
+
+        pending_unpaid_count = 0
+        overdue_count = 0
+        escrow_held_count = 0
+        escrow_held_amount = Decimal("0")
+        items = []
+
+        for o in online_orders:
+            is_pending_unpaid = o.order_status == OrderStatus.PENDING and o.payment_status == PaymentStatus.UNPAID
+            is_overdue = bool(is_pending_unpaid and o.payment_expires_at and o.payment_expires_at < now)
+            is_escrow_held = o.payment_status == PaymentStatus.PAID_ESCROW_HELD
+
+            if is_pending_unpaid:
+                pending_unpaid_count += 1
+            if is_overdue:
+                overdue_count += 1
+            if is_escrow_held:
+                escrow_held_count += 1
+                escrow_held_amount += Decimal(str(o.final_amount or 0))
+
+            if filter_mode == "pending" and not is_pending_unpaid:
+                continue
+            if filter_mode == "overdue" and not is_overdue:
+                continue
+            if filter_mode == "escrow" and not is_escrow_held:
+                continue
+
+            pay_txs = sorted(
+                [t for t in (o.transactions or []) if t.transaction_type == TransactionType.PAYMENT],
+                key=lambda t: t.transaction_id,
+                reverse=True,
+            )
+            latest_tx = pay_txs[0] if pay_txs else None
+            items.append(
+                {
+                    "order_id": o.order_id,
+                    "checkout_group_id": o.checkout_group_id,
+                    "buyer_id": o.buyer_id,
+                    "buyer_name": o.buyer.full_name if o.buyer else None,
+                    "seller_id": o.seller_id,
+                    "seller_name": o.seller.full_name if o.seller else None,
+                    "payment_method_name": o.payment_method.method_name if o.payment_method else None,
+                    "final_amount": o.final_amount,
+                    "platform_fee": o.platform_fee,
+                    "seller_payout": o.seller_payout,
+                    "order_status": o.order_status,
+                    "payment_status": o.payment_status,
+                    "order_date": o.order_date,
+                    "payment_expires_at": o.payment_expires_at,
+                    "is_overdue": is_overdue,
+                    "transfer_memo": build_transfer_memo(o.order_id),
+                    "latest_transaction_ref": (
+                        latest_tx.provider_transaction_id or latest_tx.reference_number if latest_tx else None
+                    ),
+                    "latest_idempotency_key": latest_tx.idempotency_key if latest_tx else None,
+                    "paid_at": latest_tx.paid_at if latest_tx else None,
+                }
+            )
+
+        reconciled_count = (
+            db.query(Transaction)
+            .filter(
+                Transaction.transaction_type == TransactionType.PAYMENT,
+                Transaction.transaction_status == TransactionStatus.SUCCESS,
+            )
+            .count()
+        )
+        return {
+            "summary": {
+                "pending_unpaid_count": pending_unpaid_count,
+                "overdue_count": overdue_count,
+                "escrow_held_count": escrow_held_count,
+                "escrow_held_amount": escrow_held_amount,
+                "reconciled_transactions_count": reconciled_count,
+            },
+            "orders": items,
+        }
+
     def _release_escrow_to_seller(self, db: Session, order: Order) -> None:
         if order.payment_status == PaymentStatus.RELEASED_TO_SELLER:
             return

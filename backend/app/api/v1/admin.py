@@ -2,17 +2,21 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin, get_db
-from app.core.constants import RoleId
+from app.core.constants import PaymentStatus, RoleId
 from app.crud.admin import crud_admin
 from app.crud.moderator import crud_moderator
+from app.crud.order import crud_order
 from app.models import User, Voucher
 from app.schemas import (
     AdminDashboardStats,
+    ManualReconcileRequest,
+    ReconciliationDashboardResponse,
     RevenuePoint,
     SystemFeedbackResponse,
     UserCreate,
     UserLockRequest,
     UserResponse,
+    VietQRWebhookResponse,
     ViolationLogResponse,
     VoucherCreate,
     VoucherResponse,
@@ -170,3 +174,75 @@ def delete_voucher(voucher_id: int, db: Session = Depends(get_db), admin: User =
 def hard_delete_voucher(voucher_id: int, db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
     db.delete(_get_voucher(db, voucher_id))
     db.commit()
+
+
+# ---------- payment reconciliation ----------
+
+
+@router.get("/reconciliation", response_model=ReconciliationDashboardResponse)
+def get_reconciliation_dashboard(
+    filter_mode: str = Query("all", pattern="^(all|pending|overdue|escrow)$"),
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Overview of online/VietQR orders for payment reconciliation and timeout cleanup."""
+    return crud_order.get_reconciliation_dashboard(db, filter_mode=filter_mode)
+
+
+@router.post("/reconciliation/{order_id}/confirm-payment", response_model=VietQRWebhookResponse)
+def manual_reconcile_payment(
+    order_id: int,
+    payload: ManualReconcileRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Manually confirm a pending/overdue online order when bank transfer succeeded but webhook missed."""
+    order = crud_order.get_by_id(db, order_id)
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đơn hàng.")
+
+    idem_key = f"manual-reconcile-ord-{order.order_id}"
+    orders, idempotent = crud_order.confirm_online_payment(
+        db=db,
+        order_id=order.order_id,
+        amount=order.final_amount,
+        idempotency_key=idem_key,
+        provider_transaction_id=payload.provider_transaction_id or f"MANUAL-ADM-{order.order_id}",
+        webhook_payload={
+            "manual_reconcile": True,
+            "admin_id": admin.user_id,
+            "admin_username": admin.username,
+            "note": payload.note,
+            "provider_transaction_id": payload.provider_transaction_id,
+        },
+        allow_overdue=True,
+        single_order_only=True,
+    )
+    return VietQRWebhookResponse(
+        status="already_processed" if idempotent else "ok",
+        idempotent=idempotent,
+        order_ids=[o.order_id for o in orders],
+        payment_status=orders[0].payment_status if orders else PaymentStatus.PAID_ESCROW_HELD,
+        message=(
+            "Đơn hàng đã được đối soát trước đó."
+            if idempotent
+            else f"Admin đã đối soát thủ công đơn #{order.order_id} và đưa tiền vào Escrow."
+        ),
+    )
+
+
+@router.post("/reconciliation/expire-overdue")
+def expire_overdue_orders(
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Cancel all unpaid online orders past payment_expires_at (15m) and restore stock."""
+    count = crud_order.expire_unpaid_orders(db)
+    return {
+        "expired_count": count,
+        "message": (
+            f"Đã tự động hủy {count} đơn hàng quá hạn thanh toán và hoàn lại tồn kho."
+            if count > 0
+            else "Không có đơn hàng quá hạn thanh toán nào cần xử lý."
+        ),
+    }

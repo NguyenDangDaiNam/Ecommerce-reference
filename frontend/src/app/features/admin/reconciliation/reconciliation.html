@@ -1,0 +1,207 @@
+<div class="reconciliation-page p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">
+        <i class="bi bi-bank2 me-2 text-primary"></i>Đối soát Thanh toán & Ví Escrow
+      </h2>
+      <p class="text-muted mb-0">
+        Xử lý đơn chuyển khoản VietQR/Online chưa nhận Webhook, quét hủy đơn quá hạn 15 phút và hoàn kho.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-secondary rounded-pill px-3" (click)="loadData()" [disabled]="isLoading">
+        <i class="bi bi-arrow-clockwise me-1"></i>Làm mới
+      </button>
+      <button class="btn btn-danger rounded-pill px-3" (click)="expireOverdue()" [disabled]="isExpiring">
+        <span *ngIf="isExpiring" class="spinner-border spinner-border-sm me-1"></span>
+        <i *ngIf="!isExpiring" class="bi bi-clock-history me-1"></i>
+        Quét & Hủy đơn quá hạn (+ Hoàn kho)
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-body">
+          <div class="small text-muted mb-1">Đơn Online chờ thanh toán</div>
+          <div class="fs-3 fw-bold text-warning">{{ summary.pending_unpaid_count }}</div>
+          <div class="small text-muted">Đang giữ kho tối đa 15 phút</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-body">
+          <div class="small text-muted mb-1">Đơn quá hạn cần xử lý</div>
+          <div class="fs-3 fw-bold text-danger">{{ summary.overdue_count }}</div>
+          <div class="small text-muted">Quá hạn 15 phút chưa báo có</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-body">
+          <div class="small text-muted mb-1">Tiền Escrow đang tạm giữ</div>
+          <div class="fs-4 fw-bold text-primary">{{ summary.escrow_held_amount | number:'1.0-0' }} đ</div>
+          <div class="small text-muted">{{ summary.escrow_held_count }} đơn chờ giao/xác nhận</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-body">
+          <div class="small text-muted mb-1">Giao dịch đã đối soát</div>
+          <div class="fs-3 fw-bold text-success">{{ summary.reconciled_transactions_count }}</div>
+          <div class="small text-muted">Webhook HMAC & Đối soát thủ công</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter tabs -->
+  <ul class="nav nav-pills mb-3 gap-2">
+    <li class="nav-item">
+      <button class="nav-link rounded-pill" [class.active]="filterMode === 'all'" (click)="setFilter('all')">
+        Tất cả đơn Online
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link rounded-pill" [class.active]="filterMode === 'pending'" (click)="setFilter('pending')">
+        Chờ thanh toán ({{ summary.pending_unpaid_count }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link rounded-pill" [class.active]="filterMode === 'overdue'" (click)="setFilter('overdue')">
+        Quá hạn 15p ({{ summary.overdue_count }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link rounded-pill" [class.active]="filterMode === 'escrow'" (click)="setFilter('escrow')">
+        Escrow đang giữ ({{ summary.escrow_held_count }})
+      </button>
+    </li>
+  </ul>
+
+  <!-- Table -->
+  <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Đơn hàng</th>
+            <th>Người mua / Người bán</th>
+            <th>Nội dung CK & Phương thức</th>
+            <th class="text-end">Số tiền</th>
+            <th>Trạng thái Thanh toán</th>
+            <th>Hạn giữ kho / Thời gian</th>
+            <th class="text-end">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="isLoading">
+            <td colspan="7" class="text-center py-5">
+              <div class="spinner-border text-primary"></div>
+            </td>
+          </tr>
+          <tr *ngIf="!isLoading && orders.length === 0">
+            <td colspan="7" class="text-center py-5 text-muted">
+              Không có đơn hàng thanh toán trực tuyến nào trong mục này.
+            </td>
+          </tr>
+          <tr *ngFor="let o of orders" [class.table-danger]="o.is_overdue">
+            <td>
+              <div class="fw-bold">#{{ o.order_id }}</div>
+              <span class="badge bg-light text-dark border small">{{ getOrderStatusLabel(o.order_status) }}</span>
+            </td>
+            <td>
+              <div class="small"><strong>Mua:</strong> {{ o.buyer_name || ('User #' + o.buyer_id) }}</div>
+              <div class="small text-muted"><strong>Bán:</strong> {{ o.seller_name || ('Seller #' + o.seller_id) }}</div>
+            </td>
+            <td>
+              <code class="fw-bold text-primary">{{ o.transfer_memo }}</code>
+              <div class="small text-muted">{{ o.payment_method_name }}</div>
+              <div *ngIf="o.latest_transaction_ref" class="small text-muted font-monospace">
+                Ref: {{ o.latest_transaction_ref }}
+              </div>
+            </td>
+            <td class="text-end">
+              <div class="fw-bold">{{ o.final_amount | number:'1.0-0' }} đ</div>
+              <div class="small text-muted">Phí sàn: {{ o.platform_fee | number:'1.0-0' }} đ</div>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="getPaymentStatusBadge(o.payment_status).cls">
+                {{ getPaymentStatusBadge(o.payment_status).label }}
+              </span>
+              <div *ngIf="o.is_overdue" class="badge bg-danger d-block mt-1">Quá hạn 15 phút</div>
+            </td>
+            <td class="small">
+              <div>Đặt: {{ o.order_date | date:'dd/MM/yyyy HH:mm' }}</div>
+              <div *ngIf="o.payment_expires_at && o.payment_status === 0" class="text-danger">
+                Hạn: {{ o.payment_expires_at | date:'dd/MM/yyyy HH:mm' }}
+              </div>
+              <div *ngIf="o.paid_at" class="text-success">
+                Báo có: {{ o.paid_at | date:'dd/MM/yyyy HH:mm' }}
+              </div>
+            </td>
+            <td class="text-end">
+              <button
+                *ngIf="o.payment_status === 0 && o.order_status === 0"
+                class="btn btn-sm btn-success rounded-pill px-3"
+                (click)="openReconcileModal(o)">
+                <i class="bi bi-check2-circle me-1"></i>Xác nhận tiền về
+              </button>
+              <span *ngIf="o.payment_status > 0" class="text-success small fw-medium">
+                <i class="bi bi-check-all"></i> Đã khớp
+              </span>
+              <span *ngIf="o.payment_status === 0 && o.order_status === 4" class="text-muted small">
+                Đã hủy & hoàn kho
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Manual Reconcile Modal -->
+<div *ngIf="selectedOrder" class="modal fade show d-block" style="background: rgba(0,0,0,0.55); z-index: 1060;">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 shadow-lg">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-patch-check-fill text-success me-2"></i>Đối soát thủ công Đơn #{{ selectedOrder.order_id }}
+        </h5>
+        <button type="button" class="btn-close" (click)="closeReconcileModal()"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-light border rounded-3 small mb-3">
+          <div><strong>Nội dung CK:</strong> <code>{{ selectedOrder.transfer_memo }}</code></div>
+          <div><strong>Số tiền cần khớp:</strong> <span class="text-danger fw-bold">{{ selectedOrder.final_amount | number:'1.0-0' }} đ</span></div>
+          <div><strong>Người mua:</strong> {{ selectedOrder.buyer_name }}</div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-bold">Mã giao dịch ngân hàng (FT / Bank Ref)</label>
+          <input type="text" class="form-control" [(ngModel)]="reconcileProviderTx" placeholder="VD: FT251212889911">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-bold">Ghi chú đối soát *</label>
+          <textarea class="form-control" rows="3" [(ngModel)]="reconcileNote" placeholder="Ghi rõ thông tin sao kê đã kiểm tra..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button class="btn btn-light rounded-pill px-4" (click)="closeReconcileModal()">Hủy</button>
+        <button
+          class="btn btn-success rounded-pill px-4 fw-bold"
+          [disabled]="isSubmittingReconcile || !reconcileNote.trim()"
+          (click)="submitManualReconcile()">
+          <span *ngIf="isSubmittingReconcile" class="spinner-border spinner-border-sm me-1"></span>
+          Xác nhận đã nhận tiền (Đưa vào Escrow)
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

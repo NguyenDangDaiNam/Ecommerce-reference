@@ -176,6 +176,91 @@ class DisputeResponse(ORMModel):
     resolution_note: str | None = None
     created_at: UTCDateTime
     resolved_at: UTCDateTime | None = None
+    buyer_name: str | None = None
+    seller_id: int | None = None
+    seller_name: str | None = None
+    resolver_name: str | None = None
+    order_final_amount: Decimal | None = None
+    order_status: int | None = None
+    payment_status: int | None = None
+    product_titles: list[str] = []
+
+
+# ---------- VietQR & Reconciliation ----------
+
+
+class VietQRInfoResponse(BaseModel):
+    order_id: int
+    related_order_ids: list[int] = []
+    bank_bin: str
+    bank_name: str
+    account_no: str
+    account_name: str
+    amount: Decimal
+    transfer_memo: str
+    qr_image_url: str
+    order_status: int
+    payment_status: int
+    payment_expires_at: UTCDateTime | None = None
+    is_expired: bool = False
+    sandbox_mode: bool = True
+
+
+class VietQRWebhookPayload(BaseModel):
+    idempotency_key: str = Field(..., min_length=3, max_length=100)
+    order_id: int
+    amount: Decimal = Field(..., gt=0)
+    provider_transaction_id: str | None = Field(default=None, max_length=100)
+    transfer_memo: str | None = None
+    paid_at: str | None = None
+
+
+class VietQRWebhookResponse(BaseModel):
+    status: str
+    idempotent: bool = False
+    order_ids: list[int] = []
+    payment_status: int
+    message: str
+
+
+class ManualReconcileRequest(BaseModel):
+    provider_transaction_id: str | None = Field(default=None, max_length=100)
+    note: str = Field(..., min_length=3, max_length=500)
+
+
+class ReconciliationOrderItem(BaseModel):
+    order_id: int
+    checkout_group_id: UUID | None = None
+    buyer_id: int
+    buyer_name: str | None = None
+    seller_id: int
+    seller_name: str | None = None
+    payment_method_name: str | None = None
+    final_amount: Decimal
+    platform_fee: Decimal
+    seller_payout: Decimal
+    order_status: int
+    payment_status: int
+    order_date: UTCDateTime
+    payment_expires_at: UTCDateTime | None = None
+    is_overdue: bool = False
+    transfer_memo: str
+    latest_transaction_ref: str | None = None
+    latest_idempotency_key: str | None = None
+    paid_at: UTCDateTime | None = None
+
+
+class ReconciliationSummary(BaseModel):
+    pending_unpaid_count: int
+    overdue_count: int
+    escrow_held_count: int
+    escrow_held_amount: Decimal
+    reconciled_transactions_count: int
+
+
+class ReconciliationDashboardResponse(BaseModel):
+    summary: ReconciliationSummary
+    orders: list[ReconciliationOrderItem] = []
 
 
 # ---------- Voucher ----------

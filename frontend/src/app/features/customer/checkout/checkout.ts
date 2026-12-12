@@ -44,10 +44,21 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   selectedProvince: string | null = null;
   selectedPaymentMethodId: number | null = null;
   // Ids from the payment_method seed table (database/03_seeds/payment_method/seed.sql).
-  readonly PAYMENT = { COD: 1, PAYPAL: 4 } as const;
+  readonly PAYMENT = { COD: 1, PAYPAL: 4, VIETQR: 5 } as const;
   customAddress: string = '';
   customPhone: string = '';
   orderNotes: string = '';
+
+  // VietQR payment modal state
+  vietqrInfo: any = null;
+  showVietqrModal = false;
+  vietqrImageError = false;
+  vietqrCountdownText = '15:00';
+  isSimulatingVietqr = false;
+  isPaypalAvailable = false;
+  private isOrderPlaced = false;
+  private vietqrPollTimer: any = null;
+  private vietqrCountdownTimer: any = null;
 
   
   // UI State
@@ -73,11 +84,13 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   private lastCreatedOrderId: number = 0;
 
   ngOnInit(): void {
+    this.isPaypalAvailable = typeof paypal !== 'undefined';
     this.loadData();
   }
 
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
+    this.stopVietqrTimers();
     this.isPaypalInitialized = false;
   }
 
@@ -109,7 +122,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         this.cartService.cartItems$.subscribe(items => {
           this.cartItems = items;
           this.refreshShippingEstimate();
-          if (items.length === 0 && !this.isLoading) {
+          if (items.length === 0 && !this.isLoading && !this.isOrderPlaced && !this.showVietqrModal) {
             this.router.navigate(['/customer/cart']);
           }
         })
@@ -144,7 +157,11 @@ export class CheckoutComponent implements OnInit, OnDestroy {
             if (cod && !this.isCodBlocked) {
               this.selectedPaymentMethodId = cod.payment_method_id;
             } else {
-              const online = data.find(m => m.payment_method_id === this.PAYMENT.PAYPAL) || data.find(m => m.is_online) || data[0];
+              const online =
+                data.find(m => m.payment_method_id === this.PAYMENT.VIETQR) ||
+                data.find(m => m.payment_method_id === this.PAYMENT.PAYPAL) ||
+                data.find(m => m.is_online) ||
+                data[0];
               this.selectedPaymentMethodId = online.payment_method_id;
             }
           }
@@ -324,19 +341,129 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     
     this.isSubmitting = true;
     this.orderService.createOrder(this.prepareOrderData()).subscribe({
-      next: () => {
-        this.uiService.showSuccess('Đặt hàng thành công!');
+      next: (createdOrder: any) => {
+        this.isOrderPlaced = true;
         if (!this.isBuyNowMode) {
           this.cartService.clearCart();
         }
+        if (this.selectedPaymentMethodId === this.PAYMENT.VIETQR && createdOrder?.order_id) {
+          this.isSubmitting = false;
+          this.openVietqrModal(createdOrder.order_id);
+          return;
+        }
+        this.uiService.showSuccess('Đặt hàng thành công!');
         this.router.navigate(['/customer/my-orders']);
       },
       error: (err) => {
+        this.isOrderPlaced = false;
         this.isSubmitting = false;
         this.uiService.showError(extractErrorMessage(err, 'Lỗi đặt hàng'));
         this.cdr.detectChanges();
       }
     });
+  }
+
+  openVietqrModal(orderId: number): void {
+    this.vietqrImageError = false;
+    this.orderService.getVietQRInfo(orderId).subscribe({
+      next: (info) => {
+        this.vietqrInfo = info;
+        this.showVietqrModal = true;
+        this.startVietqrTimers(orderId);
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.uiService.showError(extractErrorMessage(err, 'Không thể tạo mã VietQR'));
+        this.router.navigate(['/customer/my-orders']);
+      }
+    });
+  }
+
+  private startVietqrTimers(orderId: number): void {
+    this.stopVietqrTimers();
+    this.updateVietqrCountdown();
+    this.vietqrCountdownTimer = setInterval(() => {
+      this.updateVietqrCountdown();
+      this.cdr.detectChanges();
+    }, 1000);
+
+    this.vietqrPollTimer = setInterval(() => {
+      this.orderService.getVietQRInfo(orderId).subscribe({
+        next: (info) => {
+          this.vietqrInfo = info;
+          if (info.payment_status >= 1) {
+            this.stopVietqrTimers();
+            this.showVietqrModal = false;
+            this.uiService.showSuccess('Thanh toán VietQR đã được xác nhận! Tiền đang được giữ an toàn trong ví Escrow.');
+            this.router.navigate(['/customer/my-orders']);
+          }
+          this.cdr.detectChanges();
+        },
+        error: () => {}
+      });
+    }, 3000);
+  }
+
+  private updateVietqrCountdown(): void {
+    if (!this.vietqrInfo?.payment_expires_at) {
+      this.vietqrCountdownText = '15:00';
+      return;
+    }
+    const diffMs = new Date(this.vietqrInfo.payment_expires_at).getTime() - Date.now();
+    if (diffMs <= 0) {
+      this.vietqrCountdownText = '00:00';
+      if (this.vietqrInfo) this.vietqrInfo.is_expired = true;
+      return;
+    }
+    const totalSec = Math.floor(diffMs / 1000);
+    const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const ss = String(totalSec % 60).padStart(2, '0');
+    this.vietqrCountdownText = `${mm}:${ss}`;
+  }
+
+  private stopVietqrTimers(): void {
+    if (this.vietqrPollTimer) {
+      clearInterval(this.vietqrPollTimer);
+      this.vietqrPollTimer = null;
+    }
+    if (this.vietqrCountdownTimer) {
+      clearInterval(this.vietqrCountdownTimer);
+      this.vietqrCountdownTimer = null;
+    }
+  }
+
+  simulateVietqrPayment(): void {
+    if (!this.vietqrInfo?.order_id || this.isSimulatingVietqr) return;
+    this.isSimulatingVietqr = true;
+    this.orderService.simulateVietQRPayment(this.vietqrInfo.order_id).subscribe({
+      next: (res) => {
+        this.isSimulatingVietqr = false;
+        this.stopVietqrTimers();
+        this.showVietqrModal = false;
+        this.uiService.showSuccess(res.message || 'Thanh toán VietQR thành công!');
+        this.router.navigate(['/customer/my-orders']);
+      },
+      error: (err) => {
+        this.isSimulatingVietqr = false;
+        this.uiService.showError(extractErrorMessage(err, 'Không thể mô phỏng thanh toán VietQR'));
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  copyText(value: string, label: string): void {
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(value).then(() => {
+        this.uiService.showSuccess(`Đã sao chép ${label}`);
+      });
+    }
+  }
+
+  leaveVietqrForReconcile(): void {
+    this.stopVietqrTimers();
+    this.showVietqrModal = false;
+    this.uiService.showInfo('Đơn hàng đang ở trạng thái Chờ thanh toán. Bạn có thể theo dõi ở mục Đơn hàng hoặc để Admin đối soát.');
+    this.router.navigate(['/customer/my-orders']);
   }
 
   // --- API GỌI VOUCHER VÀ CẬP NHẬT ---
