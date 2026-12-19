@@ -26,7 +26,8 @@ export class SellerLayoutComponent {
       icon: 'bi bi-shop-window',
       items: [
         { path: 'product-manage', label: 'Quản lý sản phẩm', icon: 'bi bi-box-seam-fill' },
-        { path: 'order-manage', label: 'Quản lý đơn hàng', icon: 'bi bi-cart-check-fill' }
+        { path: 'order-manage', label: 'Quản lý đơn hàng', icon: 'bi bi-cart-check-fill' },
+        { path: 'services', label: 'Ví & Gói dịch vụ', icon: 'bi bi-wallet2' }
       ]
     }
   ];

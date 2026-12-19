@@ -15,6 +15,12 @@ export interface User {
   avatar_url?: string;
   role?: Role;
   trust_score?: number;
+  balance?: number;
+  is_pro_store?: boolean;
+  store_name?: string;
+  store_description?: string;
+  store_expires_at?: string;
+  store_policies?: string[];
   created_at: string;
   updated_at?: string;
 }
@@ -65,6 +71,11 @@ export interface Product {
   updated_at?: string;
   transfer_method: number;
   pickup_province?: string;
+  boost_type?: number;
+  boost_expires_at?: string;
+  expires_at?: string;
+  seller_is_pro?: boolean;
+  seller_store_name?: string;
   is_approved: boolean;
   product_images: ProductImage[];
   seller?: User;

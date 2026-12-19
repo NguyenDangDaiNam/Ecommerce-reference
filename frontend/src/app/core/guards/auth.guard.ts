@@ -2,6 +2,16 @@ import { inject } from '@angular/core';
 import { Router, CanActivateFn } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
+function redirectHomeAndPromptLogin(router: Router): void {
+  router.navigate(['/home']);
+  setTimeout(() => {
+    const modal = document.getElementById('loginModal');
+    if (modal) {
+      (window as any).bootstrap?.Modal.getOrCreateInstance(modal).show();
+    }
+  }, 150);
+}
+
 export const authGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
@@ -9,7 +19,7 @@ export const authGuard: CanActivateFn = (route, state) => {
   if (authService.isAuthenticated()) {
     return true;
   }
-  router.navigate(['/auth/login']);
+  redirectHomeAndPromptLogin(router);
   return false;
 };
 
@@ -57,7 +67,7 @@ export const moderatorGuard: CanActivateFn = (route, state) => {
 
   if (!isAuthenticated) {
     console.log('[moderatorGuard] Blocked: Not authenticated');
-    router.navigate(['/auth/login']);
+    redirectHomeAndPromptLogin(router);
     return false;
   }
 
@@ -106,4 +116,4 @@ export const sellerGuard: CanActivateFn = (route, state) => {
   console.warn('[sellerGuard] Access denied. role:', role);
   router.navigate(['/home']);
   return false;
-};
+};

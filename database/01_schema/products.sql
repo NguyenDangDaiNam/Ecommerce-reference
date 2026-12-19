@@ -25,6 +25,11 @@ CREATE TABLE product (
     warranty_months INTEGER DEFAULT 0,
     transfer_method SMALLINT NOT NULL DEFAULT 1 CHECK (transfer_method IN (1, 2)),
     pickup_province VARCHAR(100),
+    boost_type SMALLINT NOT NULL DEFAULT 0 CHECK (boost_type IN (0, 1, 2)),
+    boost_expires_at TIMESTAMP,
+    boost_fee_paid DECIMAL(18, 2) NOT NULL DEFAULT 0,
+    expires_at TIMESTAMP,
+    first_moderation_done BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (seller_id) REFERENCES "user"(user_id),
     FOREIGN KEY (category_id) REFERENCES category(category_id),
     FOREIGN KEY (approved_by) REFERENCES "user"(user_id)

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, SmallInteger, String, Text
+from sqlalchemy import DECIMAL, Column, DateTime, ForeignKey, Index, Integer, SmallInteger, String, Text
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -76,3 +76,23 @@ class SearchLog(Base):
     query_text = Column(String(255), nullable=False)
     result_count = Column(Integer, default=0, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class WalletTransaction(Base):
+    __tablename__ = "wallet_transaction"
+
+    wallet_tx_id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
+    tx_type = Column(String(32), nullable=False, index=True)  # TOPUP, BOOST, STORE_PRO, REFUND_MOD_REJECT
+    amount = Column(DECIMAL(18, 2), nullable=False)
+    vat_amount = Column(DECIMAL(18, 2), default=0, nullable=False)
+    balance_before = Column(DECIMAL(18, 2), default=0, nullable=False)
+    balance_after = Column(DECIMAL(18, 2), default=0, nullable=False)
+    status = Column(SmallInteger, default=1, nullable=False)  # 0: Pending, 1: Completed
+    reference_code = Column(String(80), unique=True, nullable=True)
+    description = Column(String(255), nullable=True)
+    product_id = Column(Integer, ForeignKey("product.product_id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    user = relationship("User")
+    product = relationship("Product")

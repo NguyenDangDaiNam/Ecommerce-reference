@@ -87,6 +87,10 @@ export class HeaderComponent implements OnInit {
     return this.authService.getUserRole();
   }
 
+  get walletBalance(): number {
+    return Number(this.user()?.balance || 0);
+  }
+
   get userInitial(): string {
     const name = (this.user()?.full_name || this.user()?.username || 'U').trim();
     return name.charAt(0).toUpperCase();

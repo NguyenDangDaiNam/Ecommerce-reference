@@ -71,6 +71,11 @@ class Product(Base):
     warranty_months = Column(Integer, default=0)
     transfer_method = Column(SmallInteger, default=1, nullable=True)  # 1: shipping, 2: meetup
     pickup_province = Column(String(100))
+    boost_type = Column(SmallInteger, default=0, nullable=False)  # 0: normal, 1: boosted, 2: priority
+    boost_expires_at = Column(DateTime, nullable=True)
+    boost_fee_paid = Column(DECIMAL(18, 2), default=0, nullable=False)
+    expires_at = Column(DateTime, nullable=True)
+    first_moderation_done = Column(Boolean, default=False, nullable=False)
 
     seller = relationship("User", foreign_keys=[seller_id], back_populates="products")
     approved_by_user = relationship("User", foreign_keys=[approved_by], back_populates="approved_products")

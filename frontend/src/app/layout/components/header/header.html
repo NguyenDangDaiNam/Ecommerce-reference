@@ -231,8 +231,22 @@
             <li class="px-3 py-2 border-bottom mb-1">
               <div class="fw-bold text-dark text-truncate">{{ user()?.full_name || user()?.username }}</div>
               <div class="smaller text-muted text-truncate">{{ user()?.email }}</div>
+              <div class="mt-2 p-2 rounded-3 bg-light d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="smaller text-muted">Ví OldShop</div>
+                  <div class="fw-bold text-success small">{{ walletBalance | number:'1.0-0' }} đ</div>
+                </div>
+                <a routerLink="/seller/services" class="btn btn-xs btn-warning text-dark fw-bold rounded-pill px-2 py-1" style="font-size: 0.72rem;">
+                  Nạp tiền
+                </a>
+              </div>
             </li>
 
+            <li>
+              <a class="dropdown-item py-2 rounded-3" [routerLink]="['/store', user()?.user_id]">
+                <i class="bi bi-shop-window me-2 text-warning"></i>Cửa hàng của tôi
+              </a>
+            </li>
             <li>
               <a class="dropdown-item py-2 rounded-3" routerLink="/customer/my-orders">
                 <i class="bi bi-box-seam me-2 text-primary"></i>Đơn hàng của tôi

@@ -1,0 +1,85 @@
+<div class="store-page py-4">
+  <div class="container-xl px-3">
+    <div *ngIf="loading" class="text-center py-5">
+      <div class="spinner-border text-warning" role="status"></div>
+    </div>
+
+    <div *ngIf="!loading && notFound" class="text-center py-5 bg-white rounded-4 border shadow-sm">
+      <i class="bi bi-shop-window fs-1 text-muted"></i>
+      <h4 class="fw-bold mt-3">Không tìm thấy gian hàng này</h4>
+      <a routerLink="/shop" class="btn btn-warning text-dark fw-bold rounded-pill px-4 mt-2">Quay lại cửa hàng</a>
+    </div>
+
+    <ng-container *ngIf="!loading && store">
+      <!-- Store Header Banner -->
+      <div class="store-banner rounded-4 shadow-sm overflow-hidden mb-4">
+        <div class="banner-top p-4 d-flex flex-wrap align-items-center gap-4">
+          <div class="store-avatar">{{ initial }}</div>
+
+          <div class="flex-grow-1">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <h1 class="h3 fw-bold text-dark mb-0">{{ displayName }}</h1>
+              <span *ngIf="store.is_pro_store" class="badge bg-warning text-dark fw-bold rounded-pill px-3 py-2">
+                <i class="bi bi-patch-check-fill me-1"></i>Cửa hàng
+              </span>
+              <span *ngIf="!store.is_pro_store" class="badge bg-light text-muted border rounded-pill px-3 py-2">
+                Người bán cá nhân
+              </span>
+            </div>
+
+            <p *ngIf="store.store_description" class="text-dark opacity-75 mb-2 small">{{ store.store_description }}</p>
+
+            <div class="d-flex flex-wrap gap-3 small fw-semibold text-dark">
+              <span><i class="bi bi-shield-check text-success me-1"></i>Điểm uy tín: {{ store.trust_score | number:'1.0-0' }}/100</span>
+              <span><i class="bi bi-box-seam text-primary me-1"></i>{{ store.total_products }} sản phẩm đang bán</span>
+              <span *ngIf="store.created_at"><i class="bi bi-calendar3 text-secondary me-1"></i>Tham gia {{ store.created_at | date:'MM/yyyy' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Store Policies Strip -->
+        <div *ngIf="store.is_pro_store && store.store_policies?.length" class="policies-strip px-4 py-3 border-top bg-white">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="small fw-bold text-muted me-1">Cam kết của cửa hàng:</span>
+            <span *ngFor="let pol of store.store_policies" class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">
+              <i class="bi bi-check2-circle me-1"></i>{{ pol }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Product Grid -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold text-dark mb-0">Sản phẩm đang bán ({{ store.total_products }})</h2>
+        <a routerLink="/shop" class="small text-decoration-none fw-semibold">Khám phá thêm sản phẩm khác</a>
+      </div>
+
+      <div *ngIf="store.products.length === 0" class="text-center py-5 bg-white rounded-4 border">
+        <i class="bi bi-inbox fs-1 text-muted"></i>
+        <p class="text-muted mt-2 mb-0">Người bán hiện chưa có sản phẩm nào đang hiển thị.</p>
+      </div>
+
+      <div *ngIf="store.products.length > 0" class="row g-3">
+        <div class="col-xl-3 col-lg-4 col-md-6 col-6" *ngFor="let product of store.products">
+          <a [routerLink]="['/shop/product', product.slug || product.product_id]" class="card h-100 text-decoration-none text-dark border rounded-4 overflow-hidden shadow-sm store-card">
+            <div class="position-relative" style="aspect-ratio: 4/3; background: #f1f3f5;">
+              <img [src]="getProductImage(product)" [alt]="product.title" class="w-100 h-100" style="object-fit: cover;" />
+              <span *ngIf="isBoostActive(product) && product.boost_type === 2" class="badge bg-danger position-absolute top-0 start-0 m-2">Ưu tiên</span>
+              <span *ngIf="isBoostActive(product) && product.boost_type === 1" class="badge bg-warning text-dark position-absolute top-0 start-0 m-2">Đẩy tin</span>
+            </div>
+            <div class="card-body p-3 d-flex flex-column">
+              <h6 class="card-title mb-1" style="font-size: 0.92rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.4rem;">
+                {{ product.title }}
+              </h6>
+              <div class="fw-bold text-danger fs-6 mb-2">{{ product.price | currency:'VND':'symbol':'1.0-0' }}</div>
+              <div class="mt-auto d-flex justify-content-between small text-muted">
+                <span><i class="bi bi-geo-alt-fill text-warning me-1"></i>{{ product.pickup_province || 'Toàn quốc' }}</span>
+                <span>{{ product.transfer_method === 2 ? 'Gặp trực tiếp' : 'Giao tận nơi' }}</span>
+              </div>
+            </div>
+          </a>
+        </div>
+      </div>
+    </ng-container>
+  </div>
+</div>

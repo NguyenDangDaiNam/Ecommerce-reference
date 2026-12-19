@@ -562,6 +562,33 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     this.refreshShippingEstimate();
   }
 
+  updateBuyNowQuantity(item: CartItem, delta: number): void {
+    const maxQty = Math.max(1, Number(item.product.quantity || 1));
+    const nextQty = Math.min(maxQty, Math.max(1, item.quantity + delta));
+    if (nextQty === item.quantity) return;
+
+    item.quantity = nextQty;
+    this.refreshShippingEstimate();
+
+    if (this.appliedVoucher?.code) {
+      this.orderService.checkVoucher(this.appliedVoucher.code, this.getSubtotal()).subscribe({
+        next: (res: any) => {
+          this.appliedVoucher = res;
+          this.discountAmount = res.calculated_discount;
+          this.voucherError = '';
+          this.cdr.detectChanges();
+        },
+        error: (err: any) => {
+          this.appliedVoucher = null;
+          this.discountAmount = 0;
+          this.voucherError = err.error?.detail || 'Mã giảm giá không còn phù hợp với số lượng mới.';
+          this.cdr.detectChanges();
+        }
+      });
+    }
+    this.cdr.detectChanges();
+  }
+
   getSubtotal(): number {
     return this.cartItems.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0);
   }

@@ -6,6 +6,7 @@ export const routes: Routes = [
   { path: 'home', loadComponent: () => import('./features/home/home').then(m => m.HomeComponent) },
   { path: 'shop', loadComponent: () => import('./features/shop/shop').then(m => m.ShopComponent) },
   { path: 'shop/product/:id', loadComponent: () => import('./features/shop/product-detail/product-detail.component').then(m => m.ProductDetailComponent) },
+  { path: 'store/:sellerId', loadComponent: () => import('./features/store/store-page').then(m => m.StorePageComponent) },
   
   // Nhóm Auth
   { 

@@ -3,7 +3,7 @@
 from app.models.cart import ShoppingCart, ShoppingCartItem
 from app.models.catalog import Category, Product, ProductImage, ProductQuestion, ProductReport, Review, Wishlist
 from app.models.order import ContactInfo, Dispute, Order, OrderDetail, PaymentMethod, Transaction, Voucher
-from app.models.system import SearchLog, SystemFeedback, SystemLog, ViolationLog
+from app.models.system import SearchLog, SystemFeedback, SystemLog, ViolationLog, WalletTransaction
 from app.models.user import Role, User, UserRole
 
 __all__ = [
@@ -29,5 +29,6 @@ __all__ = [
     "UserRole",
     "ViolationLog",
     "Voucher",
+    "WalletTransaction",
     "Wishlist",
 ]

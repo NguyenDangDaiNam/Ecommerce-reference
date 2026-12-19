@@ -2,16 +2,21 @@ import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { RouterModule } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { UIService } from '../../../core/services/ui.service';
 import { mediaUrl } from '../../../core/utils/media-url';
+import {
+  ListingPosition,
+  SellerServicesService
+} from '../../../shared/services/seller-services.service';
 
 declare var bootstrap: any;
 
 @Component({
   selector: 'app-product-manage',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule],
   templateUrl: './product-manage.html',
   styleUrl: './product-manage.scss'
 })
@@ -19,6 +24,7 @@ export class ProductManageComponent implements OnInit {
   private http = inject(HttpClient);
   private fb = inject(FormBuilder);
   private uiService = inject(UIService);
+  private servicesApi = inject(SellerServicesService);
   private cdr = inject(ChangeDetectorRef);
   private apiUrl = environment.apiUrl;
 
@@ -47,6 +53,22 @@ export class ProductManageComponent implements OnInit {
   showRejectModal = false;
   currentRejectReason = '';
 
+  // Wallet, Listing Positions & Boost Modal
+  positionsByProduct = new Map<number, ListingPosition>();
+  walletBalance = 0;
+  isProStore = false;
+  showBoostModal = false;
+  boostTargetProduct: any = null;
+  selectedBoostCode: 'push_1d' | 'push_3d' | 'push_7d' | 'priority_7d' = 'push_3d';
+  boosting = false;
+
+  readonly boostPackages = [
+    { code: 'push_1d' as const, name: 'Đẩy tin 1 ngày', desc: 'Đưa tin lên nhóm đầu trong 24 giờ', basePrice: 5000, type: 1 },
+    { code: 'push_3d' as const, name: 'Đẩy tin 3 ngày', desc: 'Giữ vị trí nổi bật liên tục 3 ngày', basePrice: 14000, type: 1 },
+    { code: 'push_7d' as const, name: 'Đẩy tin 7 ngày', desc: 'Tối ưu lượt xem cả tuần', basePrice: 32000, type: 1 },
+    { code: 'priority_7d' as const, name: 'Tin ưu tiên (Top đầu 7 ngày)', desc: 'Xếp trên tin đẩy thường kèm nhãn Ưu tiên', basePrice: 30000, type: 2 }
+  ];
+
   readonly provinces = ['TP.HCM', 'Hà Nội', 'Đà Nẵng', 'Cần Thơ', 'Hải Phòng', 'Bình Dương', 'Đồng Nai'];
   readonly conditionOptions = [
     { value: '10', label: '10/10 – Như mới 100%' },
@@ -65,6 +87,98 @@ export class ProductManageComponent implements OnInit {
     this.initForm();
     this.loadProducts();
     this.loadCategories();
+    this.loadPositionsAndWallet();
+  }
+
+  loadPositionsAndWallet() {
+    this.servicesApi.getListingPositions().subscribe({
+      next: (list) => {
+        const map = new Map<number, ListingPosition>();
+        for (const item of list || []) {
+          map.set(item.product_id, item);
+        }
+        this.positionsByProduct = map;
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
+    this.servicesApi.getMyWallet().subscribe({
+      next: (w) => {
+        this.walletBalance = w.balance || 0;
+        this.isProStore = !!w.is_pro_store;
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
+  }
+
+  getPosition(productId: number): ListingPosition | undefined {
+    return this.positionsByProduct.get(productId);
+  }
+
+  getPositionPercent(pos: ListingPosition): number {
+    if (pos.total_in_group <= 1) return 100;
+    const ratio = 1 - (pos.rank - 1) / pos.total_in_group;
+    return Math.max(8, Math.round(ratio * 100));
+  }
+
+  getPositionBarClass(pos: ListingPosition): string {
+    if (pos.page_number === 1) return 'bg-success';
+    if (pos.page_number === 2) return 'bg-warning';
+    return 'bg-danger';
+  }
+
+  isBoostActive(product: any): boolean {
+    if (!product?.boost_type || product.boost_type === 0 || !product?.boost_expires_at) return false;
+    return new Date(product.boost_expires_at).getTime() > Date.now();
+  }
+
+  openBoostModal(product: any) {
+    this.boostTargetProduct = product;
+    this.selectedBoostCode = 'push_3d';
+    this.showBoostModal = true;
+    this.loadPositionsAndWallet();
+  }
+
+  closeBoostModal() {
+    this.showBoostModal = false;
+    this.boostTargetProduct = null;
+  }
+
+  get selectedBoostPkg() {
+    return this.boostPackages.find(b => b.code === this.selectedBoostCode) || this.boostPackages[0];
+  }
+
+  get boostBasePrice(): number {
+    const raw = this.selectedBoostPkg.basePrice;
+    return this.isProStore ? Math.round(raw * 0.8) : raw;
+  }
+
+  get boostVat(): number {
+    return Math.round(this.boostBasePrice * 0.08);
+  }
+
+  get boostTotal(): number {
+    return this.boostBasePrice + this.boostVat;
+  }
+
+  confirmBoost() {
+    if (!this.boostTargetProduct || this.boosting) return;
+    this.boosting = true;
+    this.servicesApi.boostProduct(this.boostTargetProduct.product_id, this.selectedBoostCode).subscribe({
+      next: (res) => {
+        this.boosting = false;
+        this.uiService.showSuccess(res.message);
+        this.closeBoostModal();
+        this.loadProducts();
+        this.loadPositionsAndWallet();
+      },
+      error: (err) => {
+        this.boosting = false;
+        this.uiService.showError(err.error?.detail || 'Không thể đẩy tin lúc này.', 'Không đủ số dư / Lỗi');
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   initForm() {
@@ -303,7 +417,7 @@ export class ProductManageComponent implements OnInit {
           this.loadProducts();
         } else {
           // Chỉ mở Error Alert nếu thực sự bị lỗi 400, 500
-          this.uiService.showError(err.error?.message || err.message || 'Có lỗi xảy ra từ máy chủ', 'Lỗi Server');
+          this.uiService.showError(err.error?.detail || err.error?.message || err.message || 'Có lỗi xảy ra từ máy chủ', 'Thông báo');
           this.cdr.detectChanges();
         }
       }

@@ -113,18 +113,22 @@
       <!-- Product Cards Grid (4 cols desktop) -->
       <div *ngIf="!loadingProducts() && latestProducts().length > 0" class="row g-3">
         <div class="col-xl-3 col-lg-4 col-md-6 col-6" *ngFor="let product of latestProducts()">
-          <a
-            [routerLink]="['/shop/product', product.slug || product.product_id]"
-            class="feed-card card h-100 text-decoration-none text-dark">
-            <div class="feed-img-wrap">
+          <div class="feed-card card h-100 text-dark">
+            <div class="feed-img-wrap" [routerLink]="['/shop/product', product.slug || product.product_id]" style="cursor: pointer;">
               <img
                 [src]="getProductImage(product)"
                 [alt]="product.title"
                 class="feed-img"
                 loading="lazy" />
 
-              <!-- Condition pill -->
-              <span *ngIf="product.condition_rating" class="pill-condition">
+              <!-- Boost / Priority or Condition pill -->
+              <span *ngIf="isBoostActive(product) && product.boost_type === 2" class="pill-condition" style="background: #dc2626;">
+                Ưu tiên
+              </span>
+              <span *ngIf="isBoostActive(product) && product.boost_type === 1" class="pill-condition" style="background: #f59e0b; color: #111;">
+                Đẩy tin
+              </span>
+              <span *ngIf="!isBoostActive(product) && product.condition_rating" class="pill-condition">
                 Mới {{ product.condition_rating }}/10
               </span>
 
@@ -148,14 +152,17 @@
             </div>
 
             <div class="card-body p-3 d-flex flex-column">
-              <h6 class="feed-card-title mb-1" [title]="product.title">{{ product.title }}</h6>
+              <a [routerLink]="['/shop/product', product.slug || product.product_id]" class="text-decoration-none text-dark">
+                <h6 class="feed-card-title mb-1" [title]="product.title">{{ product.title }}</h6>
+              </a>
               <div class="feed-price mb-2">
                 {{ product.price | currency:'VND':'symbol':'1.0-0' }}
               </div>
 
               <div class="mt-auto d-flex flex-wrap justify-content-between align-items-center gap-1 smaller text-muted">
-                <span class="text-truncate">
-                  <i class="bi bi-geo-alt-fill text-warning me-1"></i>{{ product.pickup_province || 'Toàn quốc' }}
+                <span class="text-truncate d-flex align-items-center gap-1">
+                  <span *ngIf="product.seller_is_pro" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.65rem;">Cửa hàng</span>
+                  <span><i class="bi bi-geo-alt-fill text-warning me-1"></i>{{ product.pickup_province || 'Toàn quốc' }}</span>
                 </span>
                 <span
                   class="delivery-tag"
@@ -164,7 +171,30 @@
                 </span>
               </div>
             </div>
-          </a>
+
+            <div class="card-footer bg-transparent border-0 pt-0 px-3 pb-3">
+              <a *ngIf="isOwnProduct(product)" routerLink="/seller/product-manage" class="btn btn-sm btn-outline-warning text-dark fw-semibold w-100 rounded-3">
+                <i class="bi bi-pencil-square me-1"></i>Quản lý tin đăng
+              </a>
+              <div *ngIf="!isOwnProduct(product)" class="d-flex gap-2">
+                <button type="button"
+                        class="btn btn-sm btn-warning text-dark fw-bold flex-grow-1 rounded-3"
+                        [disabled]="product.quantity === 0"
+                        (click)="buyNow(product)">
+                  <i class="bi bi-lightning-charge-fill me-1"></i>
+                  {{ product.quantity > 0 ? 'Mua ngay' : 'Hết hàng' }}
+                </button>
+                <button type="button"
+                        class="btn btn-sm btn-outline-success px-2 rounded-3"
+                        [disabled]="product.quantity === 0"
+                        (click)="addToCart(product)"
+                        title="Thêm vào giỏ hàng"
+                        aria-label="Thêm vào giỏ hàng">
+                  <i class="bi bi-cart-plus-fill"></i>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

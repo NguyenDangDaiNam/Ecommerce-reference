@@ -1,6 +1,7 @@
+from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, computed_field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
 from app.core.constants import ProductStatus
 from app.schemas.common import ORMModel, UTCDateTime
@@ -92,7 +93,31 @@ class ProductResponse(ProductBase, ORMModel):
     is_deleted: bool
     created_at: UTCDateTime
     updated_at: UTCDateTime | None = None
+    boost_type: int = 0
+    boost_expires_at: UTCDateTime | None = None
+    expires_at: UTCDateTime | None = None
+    seller_is_pro: bool = False
+    seller_store_name: str | None = None
     product_images: list[ProductImageResponse] = []
+
+    @model_validator(mode="before")
+    @classmethod
+    def _populate_seller_store_info(cls, data):
+        if isinstance(data, dict):
+            return data
+        seller = getattr(data, "__dict__", {}).get("seller")
+        if seller is not None:
+            now = datetime.utcnow()
+            exp = getattr(seller, "store_expires_at", None)
+            if exp is not None and exp.tzinfo is not None:
+                exp = exp.replace(tzinfo=None)
+            is_pro = bool(getattr(seller, "is_pro_store", False) and (exp is None or exp > now))
+            try:
+                setattr(data, "seller_is_pro", is_pro)
+                setattr(data, "seller_store_name", getattr(seller, "store_name", None) if is_pro else None)
+            except Exception:
+                pass
+        return data
 
     @computed_field
     @property

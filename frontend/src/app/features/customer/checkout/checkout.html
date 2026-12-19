@@ -94,7 +94,7 @@
                 <i class="bi bi-qr-code-scan fs-4 me-3 text-success"></i>
                 <div class="grow">
                   <b>Chuyển khoản VietQR (NAPAS 247)</b>
-                  <span class="badge bg-success-subtle text-success border border-success-subtle ms-2">Khuyên dùng · Escrow</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle ms-2">Khuyên dùng · Giữ tiền an toàn</span>
                   <div class="small text-muted">Quét mã QR ngân hàng tự động điền số tiền & nội dung. Giữ kho 15 phút.</div>
                 </div>
                 <label for="checkout-pay-vietqr" class="visually-hidden">Thanh toán qua VietQR</label>
@@ -132,7 +132,15 @@
                 <img [src]="getFullImageUrl(item.product.product_images[0]?.image_url)" class="rounded-3 me-3" style="width: 50px; height: 50px; object-fit: cover;">
                 <div class="grow">
                   <div class="small fw-bold text-truncate" style="max-width: 150px;">{{ item.product.title }}</div>
-                  <div class="small text-muted text-nowrap">SL: {{ item.quantity }}</div>
+                  <div *ngIf="!isBuyNowMode" class="small text-muted text-nowrap">SL: {{ item.quantity }}</div>
+                  <div *ngIf="isBuyNowMode" class="d-flex align-items-center gap-2 mt-1">
+                    <div class="input-group input-group-sm" style="width: 102px;">
+                      <button type="button" class="btn btn-outline-secondary px-2" [disabled]="item.quantity <= 1" (click)="updateBuyNowQuantity(item, -1)" aria-label="Giảm số lượng">-</button>
+                      <input type="text" class="form-control text-center fw-bold bg-white px-1" [value]="item.quantity" readonly aria-label="Số lượng mua" />
+                      <button type="button" class="btn btn-outline-secondary px-2" [disabled]="item.quantity >= item.product.quantity" (click)="updateBuyNowQuantity(item, 1)" aria-label="Tăng số lượng">+</button>
+                    </div>
+                    <span *ngIf="item.product.quantity > 1" class="text-muted" style="font-size: 0.72rem;">Còn {{ item.product.quantity }}</span>
+                  </div>
                 </div>
                 <div class="small fw-bold">{{ item.product.price * item.quantity | currency:'VND':'symbol':'1.0-0' }}</div>
               </div>

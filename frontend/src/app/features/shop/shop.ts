@@ -391,6 +391,11 @@ export class ShopComponent implements OnInit, OnDestroy {
     return (product.product_images || []).length;
   }
 
+  isBoostActive(product: Product): boolean {
+    if (!product.boost_type || !product.boost_expires_at) return false;
+    return new Date(product.boost_expires_at).getTime() > Date.now();
+  }
+
   getRelativeTime(dateStr?: string): string {
     if (!dateStr) return 'Mới đăng';
     const created = new Date(dateStr).getTime();

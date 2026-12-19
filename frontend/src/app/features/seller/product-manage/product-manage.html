@@ -54,11 +54,28 @@
             <td>
               <div class="d-flex align-items-center gap-3">
                 <img [src]="getPrimaryImage(p)" class="rounded shadow-sm border flex-shrink-0" style="width: 55px; height: 55px; object-fit: cover;" onerror="this.src='assets/placeholder.jpg'" />
-                <div class="overflow-hidden">
-                  <div class="fw-bold text-dark fs-6 text-wrap" style="word-break: break-word;">
-                    {{ p.title }}
+                <div class="overflow-hidden flex-grow-1">
+                  <div class="fw-bold text-dark fs-6 text-wrap d-flex flex-wrap align-items-center gap-1" style="word-break: break-word;">
+                    <span>{{ p.title }}</span>
+                    <span *ngIf="isBoostActive(p) && p.boost_type === 2" class="badge bg-danger text-white" style="font-size: 0.7rem;">Ưu tiên</span>
+                    <span *ngIf="isBoostActive(p) && p.boost_type === 1" class="badge bg-warning text-dark" style="font-size: 0.7rem;">Đang đẩy tin</span>
                   </div>
-                  <div class="text-muted small">Kho: {{ p.quantity || 0 }} SP</div>
+                  <div class="text-muted small">
+                    Kho: {{ p.quantity || 0 }} SP
+                    <span *ngIf="p.expires_at" class="ms-2">• Hết hạn: {{ p.expires_at | date:'dd/MM/yyyy' }}</span>
+                  </div>
+                  <!-- Position Bar for Active Listings -->
+                  <div *ngIf="p.status === 1 && getPosition(p.product_id) as pos" class="mt-2" style="max-width: 260px;">
+                    <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 0.74rem;">
+                      <span class="fw-semibold text-dark">
+                        Trang {{ pos.page_number }}/{{ pos.total_pages }} • Hạng #{{ pos.rank }}/{{ pos.total_in_group }}
+                      </span>
+                      <span class="text-muted text-truncate ms-1">{{ pos.province }}</span>
+                    </div>
+                    <div class="progress" style="height: 5px;">
+                      <div class="progress-bar" [ngClass]="getPositionBarClass(pos)" [style.width.%]="getPositionPercent(pos)"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </td>
@@ -81,6 +98,9 @@
                   <i class="bi bi-chat-left-text me-1"></i> Lý do
                 </button>
 
+                <button *ngIf="p.status === 1 || p.status === 0" class="btn btn-action" style="background: #ff9800; color: #fff;" (click)="openBoostModal(p)" title="Đẩy tin lên đầu">
+                  <i class="bi bi-rocket-takeoff-fill me-1"></i> Đẩy tin
+                </button>
                 <button class="btn btn-action btn-edit" (click)="openModal(p)" title="Chỉnh sửa">
                   <i class="bi bi-pencil-square me-1"></i> Sửa
                 </button>
@@ -313,6 +333,77 @@
         </div>
         <div class="modal-footer border-0 pt-2 pb-3 px-4 bg-white">
           <button type="button" class="btn btn-outline-secondary px-4 fw-bold w-100" (click)="closeRejectModal()">Đã hiểu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Đẩy tin / Tin ưu tiên -->
+  <div class="modal fade show" *ngIf="showBoostModal && boostTargetProduct" style="display: block; background: rgba(0,0,0,0.55);" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden modal-light-override">
+        <div class="modal-header bg-warning border-0">
+          <h5 class="modal-title fw-bold text-dark">
+            <i class="bi bi-rocket-takeoff-fill me-2"></i>Đẩy tin bán nhanh hơn
+          </h5>
+          <button type="button" class="btn-close" (click)="closeBoostModal()" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body p-4 bg-white">
+          <div class="small text-muted mb-1">Sản phẩm áp dụng:</div>
+          <div class="fw-bold text-dark mb-3">{{ boostTargetProduct.title }}</div>
+
+          <div class="d-flex flex-column gap-2 mb-3">
+            <label
+              *ngFor="let pkg of boostPackages"
+              class="d-flex align-items-center p-3 rounded-3 border"
+              [class.border-warning]="selectedBoostCode === pkg.code"
+              [class.bg-warning-subtle]="selectedBoostCode === pkg.code"
+              style="cursor: pointer;">
+              <input type="radio" class="form-check-input me-3" name="boostPkg" [value]="pkg.code" [(ngModel)]="selectedBoostCode" />
+              <div class="flex-grow-1">
+                <div class="fw-bold text-dark d-flex align-items-center gap-2">
+                  <span>{{ pkg.name }}</span>
+                  <span *ngIf="pkg.type === 2" class="badge bg-danger" style="font-size: 0.68rem;">Top đầu</span>
+                </div>
+                <div class="small text-muted">{{ pkg.desc }}</div>
+              </div>
+              <div class="fw-bold text-danger text-nowrap">
+                {{ (isProStore ? pkg.basePrice * 0.8 : pkg.basePrice) | number:'1.0-0' }} đ
+              </div>
+            </label>
+          </div>
+
+          <div class="bg-light rounded-3 p-3 small">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Phí dịch vụ <span *ngIf="isProStore" class="text-success fw-semibold">(đã giảm 20% Cửa hàng)</span></span>
+              <span>{{ boostBasePrice | number:'1.0-0' }} đ</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">Thuế GTGT (8%)</span>
+              <span>{{ boostVat | number:'1.0-0' }} đ</span>
+            </div>
+            <hr class="my-2" />
+            <div class="d-flex justify-content-between fw-bold fs-6">
+              <span>Tổng thanh toán</span>
+              <span class="text-danger">{{ boostTotal | number:'1.0-0' }} đ</span>
+            </div>
+          </div>
+
+          <div class="small text-muted mt-2 d-flex justify-content-between align-items-center">
+            <span>Số dư Ví OldShop: <strong class="text-success">{{ walletBalance | number:'1.0-0' }} đ</strong></span>
+            <a routerLink="/seller/services" (click)="closeBoostModal()" class="fw-semibold text-decoration-none">Nạp thêm ví</a>
+          </div>
+          <div class="small text-muted mt-2">
+            <i class="bi bi-shield-check text-success me-1"></i>
+            Nếu tin bị từ chối ở lần duyệt đầu tiên, phí gốc sẽ tự động hoàn lại vào Ví OldShop.
+          </div>
+        </div>
+        <div class="modal-footer border-0 bg-white pt-0 px-4 pb-4">
+          <button type="button" class="btn btn-outline-secondary rounded-pill px-4" (click)="closeBoostModal()">Hủy</button>
+          <button type="button" class="btn btn-warning text-dark fw-bold rounded-pill px-4" [disabled]="boosting" (click)="confirmBoost()">
+            <span *ngIf="boosting" class="spinner-border spinner-border-sm me-2"></span>
+            Thanh toán &amp; Đẩy tin
+          </button>
         </div>
       </div>
     </div>

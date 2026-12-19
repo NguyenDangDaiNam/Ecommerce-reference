@@ -19,7 +19,12 @@ CREATE TABLE "user" (
     password_reset_token VARCHAR(255),
     password_reset_expires TIMESTAMP,
     trust_score DECIMAL(5,2) DEFAULT 100.0,
-    avatar_url VARCHAR(500)
+    avatar_url VARCHAR(500),
+    is_pro_store BOOLEAN NOT NULL DEFAULT FALSE,
+    store_name VARCHAR(120),
+    store_description TEXT,
+    store_expires_at TIMESTAMP,
+    store_policies JSONB NOT NULL DEFAULT '[]'::jsonb
 );
 
 -- Indexes for performance and constraints

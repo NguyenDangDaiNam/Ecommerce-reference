@@ -1,14 +1,15 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
+import uuid
 
-from sqlalchemy import func
+from sqlalchemy import and_, case, func
 from sqlalchemy.orm import Query, Session, joinedload
 
 from app.core.constants import OrderStatus, ProductStatus, ReportStatus, RoleId
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.slug import generate_unique_slug, slugify
 from app.crud.base import CRUDBase
-from app.models import Category, Order, OrderDetail, Product, ProductImage, ProductQuestion, ProductReport, Review, SearchLog, User
+from app.models import Category, Order, OrderDetail, Product, ProductImage, ProductQuestion, ProductReport, Review, SearchLog, User, WalletTransaction
 from app.schemas import ProductReportCreate, ReviewCreate
 
 NEWEST_FIRST = (Product.created_at.desc(), Product.product_id.desc())
@@ -29,7 +30,7 @@ class CRUDProduct(CRUDBase[Product]):
         return (
             db.query(Product)
             .join(Category, Product.category_id == Category.category_id)
-            .options(joinedload(Product.product_images))
+            .options(joinedload(Product.product_images), joinedload(Product.seller))
             .filter(
                 Product.status == ProductStatus.APPROVED,
                 Product.is_deleted == False,
@@ -115,6 +116,14 @@ class CRUDProduct(CRUDBase[Product]):
         if has_warranty:
             query = query.filter(Product.warranty_months > 0)
 
+        now = datetime.utcnow()
+        active_boost_expr = case(
+            (and_(Product.boost_type == 2, Product.boost_expires_at > now), 2),
+            (and_(Product.boost_type == 1, Product.boost_expires_at > now), 1),
+            else_=0,
+        )
+        default_order = (active_boost_expr.desc(), *NEWEST_FIRST)
+
         if search and search.strip():
             normalized_query = slugify(search).replace("-", " ").strip() or search.strip()
             pattern = f"%{normalized_query}%"
@@ -126,13 +135,15 @@ class CRUDProduct(CRUDBase[Product]):
                 | (func.similarity(norm_title, normalized_query) > 0.2)
             )
             order_clause = (
-                (func.similarity(norm_title, normalized_query).desc(), *NEWEST_FIRST)
+                (active_boost_expr.desc(), func.similarity(norm_title, normalized_query).desc(), *NEWEST_FIRST)
                 if sort_by == "created_at"
-                else SORT_COLUMNS.get(sort_by, NEWEST_FIRST)
+                else SORT_COLUMNS.get(sort_by, default_order)
             )
             return query, order_clause
 
-        return query, SORT_COLUMNS.get(sort_by, NEWEST_FIRST)
+        if sort_by == "created_at":
+            return query, default_order
+        return query, SORT_COLUMNS.get(sort_by, default_order)
 
     def get_category_counts(self, db: Session) -> dict[int, int]:
         rows = (
@@ -305,9 +316,36 @@ class CRUDProduct(CRUDBase[Product]):
 
     def add_pending(self, db: Session, data: dict) -> Product:
         """Insert a product awaiting moderation with an auto-generated unique slug. Flushes only."""
+        now = datetime.utcnow()
         payload = {**data}
+        seller_id = payload.get("seller_id")
+        is_pro = False
+        if seller_id is not None:
+            seller = db.query(User).filter(User.user_id == seller_id).first()
+            if seller is not None:
+                exp = seller.store_expires_at
+                if exp is not None and exp.tzinfo is not None:
+                    exp = exp.replace(tzinfo=None)
+                is_pro = bool(seller.is_pro_store and (exp is None or exp > now))
+                if not is_pro:
+                    active_count = (
+                        db.query(func.count(Product.product_id))
+                        .filter(
+                            Product.seller_id == seller_id,
+                            Product.is_deleted == False,
+                            Product.status.in_((ProductStatus.PENDING, ProductStatus.APPROVED)),
+                        )
+                        .scalar()
+                        or 0
+                    )
+                    if active_count >= 5:
+                        raise BadRequestError(
+                            "Tài khoản Cá nhân chỉ được đăng tối đa 5 tin đang hoạt động. Nâng cấp lên Cửa hàng để đăng không giới hạn."
+                        )
         if not payload.get("slug"):
             payload["slug"] = generate_unique_slug(db, Product, payload["title"], max_len=260)
+        if not payload.get("expires_at"):
+            payload["expires_at"] = now + timedelta(days=60 if is_pro else 30)
         product = Product(**payload, status=ProductStatus.PENDING)
         db.add(product)
         db.flush()
@@ -337,10 +375,41 @@ class CRUDProduct(CRUDBase[Product]):
         if status == ProductStatus.REJECTED and not reject_reason:
             raise BadRequestError("Cần lý do khi từ chối sản phẩm")
 
+        # Refund base boost fee (excl. VAT) to seller's wallet if rejected on first moderation.
+        if (
+            status == ProductStatus.REJECTED
+            and not product.first_moderation_done
+            and Decimal(str(product.boost_fee_paid or 0)) > 0
+        ):
+            refund_amount = Decimal(str(product.boost_fee_paid))
+            seller = db.query(User).filter(User.user_id == product.seller_id).with_for_update().first()
+            if seller is not None:
+                before = Decimal(str(seller.balance or 0))
+                after = before + refund_amount
+                seller.balance = after
+                db.add(
+                    WalletTransaction(
+                        user_id=seller.user_id,
+                        tx_type="REFUND_MOD_REJECT",
+                        amount=refund_amount,
+                        vat_amount=Decimal("0"),
+                        balance_before=before,
+                        balance_after=after,
+                        status=1,
+                        reference_code=f"RFD{product.product_id}_{uuid.uuid4().hex[:8].upper()}",
+                        description=f"Hoàn phí dịch vụ do tin #{product.product_id} không đạt kiểm duyệt lần đầu",
+                        product_id=product.product_id,
+                    )
+                )
+            product.boost_type = 0
+            product.boost_expires_at = None
+            product.boost_fee_paid = Decimal("0")
+
         product.status = status
         product.reject_reason = reject_reason if status == ProductStatus.REJECTED else None
         if status != ProductStatus.PENDING:
             product.approved_by = moderator_id
+            product.first_moderation_done = True
         db.commit()
         db.refresh(product)
         return product

@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import DECIMAL, Boolean, Column, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
 from app.core.constants import RoleId
@@ -49,6 +50,11 @@ class User(Base):
     trust_score = Column(DECIMAL(5, 2), default=100.0, nullable=True)
     avatar_url = Column(String(500), nullable=True)
     balance = Column(DECIMAL(18, 4), default=10000000.00)
+    is_pro_store = Column(Boolean, default=False, nullable=False)
+    store_name = Column(String(120), nullable=True)
+    store_description = Column(String, nullable=True)
+    store_expires_at = Column(DateTime, nullable=True)
+    store_policies = Column(JSONB, default=list, nullable=False)
 
     roles = relationship("Role", secondary="user_role", back_populates="users")
     # Association rows, for code that needs the join object itself; `roles` is the usual accessor.

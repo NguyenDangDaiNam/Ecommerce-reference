@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 import { ProductService } from '../../shared/services/product.service';
 import { CategoryService } from '../../shared/services/category.service';
+import { CartService } from '../../core/services/cart.service';
 import { UIService } from '../../core/services/ui.service';
 import { Category, Product } from '../../core/models';
 import { mediaUrl } from '../../core/utils/media-url';
@@ -20,6 +21,7 @@ export class HomeComponent implements OnInit {
   private authService = inject(AuthService);
   private productService = inject(ProductService);
   private categoryService = inject(CategoryService);
+  private cartService = inject(CartService);
   private uiService = inject(UIService);
   private router = inject(Router);
 
@@ -153,6 +155,37 @@ export class HomeComponent implements OnInit {
 
   getImageCount(product: Product): number {
     return (product.product_images || []).length;
+  }
+
+  isBoostActive(product: Product): boolean {
+    if (!product.boost_type || !product.boost_expires_at) return false;
+    return new Date(product.boost_expires_at).getTime() > Date.now();
+  }
+
+  isOwnProduct(product: Product): boolean {
+    const uid = this.currentUser()?.user_id;
+    return uid !== undefined && uid !== null && product.seller_id === uid;
+  }
+
+  addToCart(product: Product) {
+    if (!this.authService.isLoggedIn()) {
+      const modal = document.getElementById('loginModal');
+      if (modal) (window as any).bootstrap.Modal.getOrCreateInstance(modal).show();
+      return;
+    }
+    this.cartService.addToCart(product);
+  }
+
+  buyNow(product: Product) {
+    if (!this.authService.isLoggedIn()) {
+      const modal = document.getElementById('loginModal');
+      if (modal) (window as any).bootstrap.Modal.getOrCreateInstance(modal).show();
+      return;
+    }
+    if (product.quantity <= 0 || this.isOwnProduct(product)) return;
+    this.router.navigate(['/customer/checkout'], {
+      queryParams: { buyNow: product.product_id, qty: 1 }
+    });
   }
 
   getCategoryIcon(name: string): string {

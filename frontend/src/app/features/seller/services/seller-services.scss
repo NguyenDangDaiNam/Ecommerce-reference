@@ -1,0 +1,55 @@
+.wallet-chip {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 14px;
+  padding: 8px 18px;
+  text-align: right;
+}
+
+.service-tabs {
+  gap: 8px;
+
+  .nav-link {
+    background: #ffffff;
+    color: #374151;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    font-weight: 600;
+    padding: 9px 18px;
+
+    &.active {
+      background: #1f242b;
+      border-color: #1f242b;
+      color: #ffffff;
+    }
+  }
+}
+
+.tier-pro {
+  border: 2px solid #f59e0b !important;
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.12);
+}
+
+.plan-option {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: #f59e0b;
+    background: #fffbeb;
+  }
+
+  &.selected {
+    border-color: #f59e0b;
+    background: #fffbeb;
+  }
+}
+
+.smaller {
+  font-size: 0.78rem;
+}

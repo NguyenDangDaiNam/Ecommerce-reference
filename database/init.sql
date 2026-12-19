@@ -25,6 +25,7 @@
 \i 01_schema/orders.sql
 \i 01_schema/order_details.sql
 \i 01_schema/transactions.sql
+\i 01_schema/wallet_transactions.sql
 \i 01_schema/disputes.sql
 \i 01_schema/shopping_carts.sql
 \i 01_schema/shopping_cart_items.sql

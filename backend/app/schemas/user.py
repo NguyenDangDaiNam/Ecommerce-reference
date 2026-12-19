@@ -51,6 +51,11 @@ class UserResponse(UserBase, ORMModel):
     trust_score: float | None = None
     avatar_url: str | None = None
     balance: Decimal | None = None
+    is_pro_store: bool = False
+    store_name: str | None = None
+    store_description: str | None = None
+    store_expires_at: UTCDateTime | None = None
+    store_policies: list[str] = []
     roles: list[RoleResponse] = []
 
 

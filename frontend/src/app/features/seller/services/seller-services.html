@@ -1,0 +1,350 @@
+<div class="services-page">
+  <!-- Header Card -->
+  <div class="bg-white rounded-4 shadow-sm border p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h2 class="fw-bold text-dark mb-1">Ví OldShop &amp; Gói dịch vụ</h2>
+      <p class="text-muted mb-0">Nạp tiền để đẩy tin nhanh bán hơn hoặc mở gian hàng Cửa hàng chuyên nghiệp.</p>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <div class="wallet-chip">
+        <div class="smaller text-muted">Số dư hiện tại</div>
+        <div class="fw-bold fs-4 text-success">{{ (wallet?.balance || 0) | number:'1.0-0' }} đ</div>
+      </div>
+      <a *ngIf="currentUserId" [routerLink]="['/store', currentUserId]" class="btn btn-outline-dark rounded-pill px-3 fw-semibold">
+        <i class="bi bi-shop me-1"></i>Xem trang cửa hàng
+      </a>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <ul class="nav nav-pills service-tabs mb-4">
+    <li class="nav-item">
+      <button type="button" class="nav-link" [class.active]="activeTab === 'wallet'" (click)="activeTab = 'wallet'">
+        <i class="bi bi-wallet2 me-2"></i>Ví OldShop &amp; Nạp tiền
+      </button>
+    </li>
+    <li class="nav-item">
+      <button type="button" class="nav-link" [class.active]="activeTab === 'store'" (click)="activeTab = 'store'">
+        <i class="bi bi-shop-window me-2"></i>Nâng cấp / Quản lý Cửa hàng
+        <span *ngIf="wallet?.is_pro_store" class="badge bg-success ms-1">Đang hoạt động</span>
+      </button>
+    </li>
+  </ul>
+
+  <div *ngIf="loading" class="text-center py-5">
+    <div class="spinner-border text-warning" role="status"></div>
+  </div>
+
+  <!-- TAB 1: WALLET & TOP-UP -->
+  <div *ngIf="!loading && activeTab === 'wallet'" class="row g-4">
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-body p-4">
+          <h5 class="fw-bold text-dark mb-1">Nạp tiền vào Ví OldShop</h5>
+          <p class="small text-muted mb-3">Dùng số dư để mua gói Đẩy tin, Tin ưu tiên hoặc gia hạn Cửa hàng.</p>
+
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <button
+              *ngFor="let amt of quickAmounts"
+              type="button"
+              class="btn btn-sm rounded-pill px-3 fw-semibold"
+              [ngClass]="topupAmount === amt ? 'btn-warning text-dark' : 'btn-outline-secondary'"
+              (click)="selectQuickAmount(amt)">
+              {{ amt | number:'1.0-0' }} đ
+            </button>
+          </div>
+
+          <div class="mb-3">
+            <label for="topup-input" class="form-label small fw-semibold text-muted">Hoặc nhập số tiền khác (VNĐ)</label>
+            <input
+              id="topup-input"
+              type="number"
+              class="form-control form-control-lg fw-bold"
+              min="10000"
+              step="10000"
+              [(ngModel)]="topupAmount" />
+            <div class="form-text">Tối thiểu 10.000 đ • Tối đa 50.000.000 đ</div>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-warning w-100 fw-bold py-2 rounded-3 text-dark"
+            [disabled]="creatingTopup"
+            (click)="createTopupQR()">
+            <span *ngIf="creatingTopup" class="spinner-border spinner-border-sm me-2"></span>
+            <i *ngIf="!creatingTopup" class="bi bi-qr-code-scan me-2"></i>
+            Tạo mã QR nạp tiền
+          </button>
+
+          <div class="alert alert-light border rounded-3 small mt-3 mb-0">
+            <i class="bi bi-shield-check text-success me-1"></i>
+            Nếu tin có mua gói Đẩy tin bị từ chối ở lần duyệt đầu tiên, phí gốc sẽ tự động hoàn lại vào Ví OldShop.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold text-dark mb-0">Lịch sử giao dịch ví</h5>
+            <span class="badge bg-light text-muted border">{{ wallet?.transactions?.length || 0 }} giao dịch gần nhất</span>
+          </div>
+
+          <div *ngIf="!wallet?.transactions?.length" class="text-center py-5 text-muted">
+            <i class="bi bi-receipt fs-1 opacity-25 d-block mb-2"></i>
+            Chưa có giao dịch ví nào.
+          </div>
+
+          <div *ngIf="wallet?.transactions?.length" class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Loại</th>
+                  <th>Mô tả</th>
+                  <th class="text-end">Số tiền</th>
+                  <th class="text-end">Thời gian</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let tx of wallet!.transactions">
+                  <td>
+                    <span class="badge rounded-pill" [ngClass]="getTxTypeLabel(tx.tx_type).badgeClass">
+                      {{ getTxTypeLabel(tx.tx_type).label }}
+                    </span>
+                    <div *ngIf="tx.status === 0" class="smaller text-warning fw-semibold mt-1">Chờ xác nhận</div>
+                  </td>
+                  <td class="small">
+                    <div class="text-dark fw-medium">{{ tx.description }}</div>
+                    <div *ngIf="tx.vat_amount > 0" class="smaller text-muted">Gồm thuế GTGT 8%: {{ tx.vat_amount | number:'1.0-0' }} đ</div>
+                  </td>
+                  <td class="text-end fw-bold text-nowrap"
+                      [ngClass]="getTxTypeLabel(tx.tx_type).sign === '+' ? 'text-success' : 'text-danger'">
+                    {{ getTxTypeLabel(tx.tx_type).sign }}{{ tx.amount | number:'1.0-0' }} đ
+                  </td>
+                  <td class="text-end smaller text-muted text-nowrap">
+                    {{ tx.created_at | date:'dd/MM/yyyy HH:mm' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: STORE UPGRADE & MANAGEMENT -->
+  <div *ngIf="!loading && activeTab === 'store'">
+    <!-- Comparison Table -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-6">
+        <div class="tier-card bg-white rounded-4 border p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0">Cá nhân</h5>
+            <span class="badge bg-light text-dark border">Miễn phí</span>
+          </div>
+          <p class="small text-muted mb-3">Phù hợp người dùng thanh lý đồ cũ thỉnh thoảng.</p>
+          <ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
+            <li><i class="bi bi-check-circle text-success me-2"></i>Tối đa <strong>5 tin</strong> đang hoạt động ({{ wallet?.active_listing_count || 0 }}/5)</li>
+            <li><i class="bi bi-check-circle text-success me-2"></i>Thời hạn hiển thị tin: <strong>30 ngày</strong></li>
+            <li><i class="bi bi-dash-circle text-muted me-2"></i>Không có huy hiệu Cửa hàng</li>
+            <li><i class="bi bi-dash-circle text-muted me-2"></i>Giá đẩy tin tiêu chuẩn</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="tier-card tier-pro bg-white rounded-4 p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0"><i class="bi bi-patch-check-fill text-warning me-1"></i>Cửa hàng</h5>
+            <span class="badge bg-warning text-dark fw-bold">Từ 199.000 đ/tháng</span>
+          </div>
+          <p class="small text-muted mb-3">Dành cho người bán thường xuyên muốn tăng uy tín và bán nhanh hơn.</p>
+          <ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
+            <li><i class="bi bi-check-circle-fill text-warning me-2"></i>Đăng tin <strong>không giới hạn</strong></li>
+            <li><i class="bi bi-check-circle-fill text-warning me-2"></i>Thời hạn hiển thị tin: <strong>60 ngày</strong></li>
+            <li><i class="bi bi-check-circle-fill text-warning me-2"></i>Huy hiệu <strong>Cửa hàng</strong> nổi bật &amp; trang gian hàng riêng</li>
+            <li><i class="bi bi-check-circle-fill text-warning me-2"></i><strong>Giảm 20%</strong> phí đẩy tin &amp; bật tối đa 4 chính sách cam kết</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active status alert -->
+    <div *ngIf="wallet?.is_pro_store" class="alert alert-success rounded-4 border-0 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+      <div>
+        <i class="bi bi-patch-check-fill me-2"></i>
+        <strong>Cửa hàng "{{ wallet?.store_name }}" đang hoạt động</strong>
+        <span class="ms-2 small">• Hết hạn ngày {{ wallet?.store_expires_at | date:'dd/MM/yyyy' }}</span>
+      </div>
+      <a *ngIf="currentUserId" [routerLink]="['/store', currentUserId]" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold">
+        Mở trang cửa hàng
+      </a>
+    </div>
+
+    <!-- Form -->
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4">
+          <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">Thông tin &amp; Chính sách cửa hàng</h5>
+
+            <div class="mb-3">
+              <label for="store-name" class="form-label fw-semibold small">Tên cửa hàng *</label>
+              <input id="store-name" type="text" class="form-control" [(ngModel)]="storeName" placeholder="VD: Tiệm Đồ Cũ Minh Anh" />
+            </div>
+
+            <div class="mb-3">
+              <label for="store-desc" class="form-label fw-semibold small">Giới thiệu ngắn</label>
+              <textarea id="store-desc" class="form-control" rows="3" [(ngModel)]="storeDescription" placeholder="Chuyên đồ điện tử chính hãng, kiểm tra kỹ trước khi giao..."></textarea>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold small d-flex justify-content-between">
+                <span>Chính sách cam kết hiển thị trên cửa hàng</span>
+                <span class="text-muted fw-normal">Đã chọn {{ selectedPolicies.length }}/4</span>
+              </label>
+              <div class="d-flex flex-wrap gap-2">
+                <button
+                  *ngFor="let pol of policyOptions"
+                  type="button"
+                  class="btn btn-sm rounded-pill px-3"
+                  [ngClass]="isPolicySelected(pol) ? 'btn-dark text-white' : 'btn-outline-secondary'"
+                  (click)="togglePolicy(pol)">
+                  <i class="bi me-1" [ngClass]="isPolicySelected(pol) ? 'bi-check-lg' : 'bi-plus'"></i>{{ pol }}
+                </button>
+              </div>
+            </div>
+
+            <button
+              *ngIf="wallet?.is_pro_store"
+              type="button"
+              class="btn btn-outline-dark rounded-pill px-4 fw-semibold mt-2"
+              [disabled]="submittingStore"
+              (click)="saveStoreProfileOnly()">
+              Lưu thay đổi thông tin cửa hàng
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4">
+          <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">{{ wallet?.is_pro_store ? 'Gia hạn gói Cửa hàng' : 'Chọn gói kích hoạt' }}</h5>
+
+            <div class="d-flex flex-column gap-2 mb-3">
+              <label
+                *ngFor="let plan of storePlans"
+                class="plan-option"
+                [class.selected]="selectedPlan === plan.code">
+                <input type="radio" class="form-check-input me-2" name="storePlan" [value]="plan.code" [(ngModel)]="selectedPlan" />
+                <div class="flex-grow-1">
+                  <div class="fw-bold text-dark">{{ plan.label }}</div>
+                  <div class="smaller text-muted">{{ plan.note }}</div>
+                </div>
+                <div class="fw-bold text-danger">{{ plan.price | number:'1.0-0' }} đ</div>
+              </label>
+            </div>
+
+            <div class="bg-light rounded-3 p-3 small mb-3">
+              <div class="d-flex justify-content-between mb-1">
+                <span class="text-muted">Giá gói</span>
+                <span>{{ selectedPlanObj.price | number:'1.0-0' }} đ</span>
+              </div>
+              <div class="d-flex justify-content-between mb-1">
+                <span class="text-muted">Thuế GTGT (8%)</span>
+                <span>{{ selectedPlanVat | number:'1.0-0' }} đ</span>
+              </div>
+              <hr class="my-2" />
+              <div class="d-flex justify-content-between fw-bold fs-6">
+                <span>Tổng thanh toán</span>
+                <span class="text-danger">{{ selectedPlanTotal | number:'1.0-0' }} đ</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-warning w-100 fw-bold py-2 rounded-3 text-dark"
+              [disabled]="submittingStore"
+              (click)="submitStoreSubscription()">
+              <span *ngIf="submittingStore" class="spinner-border spinner-border-sm me-2"></span>
+              {{ wallet?.is_pro_store ? 'Gia hạn bằng Ví OldShop' : 'Kích hoạt Cửa hàng ngay' }}
+            </button>
+
+            <div class="smaller text-muted text-center mt-2">
+              Số dư khả dụng: <strong>{{ (wallet?.balance || 0) | number:'1.0-0' }} đ</strong>
+              <button *ngIf="(wallet?.balance || 0) < selectedPlanTotal" type="button" class="btn btn-link btn-sm p-0 ms-1" (click)="activeTab = 'wallet'">
+                Nạp thêm ví
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Top-Up QR Modal -->
+<div class="modal fade show" *ngIf="pendingTopup" style="display: block; background: rgba(0,0,0,0.55);" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+      <div class="modal-header bg-warning border-0">
+        <h5 class="modal-title fw-bold text-dark"><i class="bi bi-qr-code-scan me-2"></i>Chuyển khoản nạp Ví OldShop</h5>
+        <button type="button" class="btn-close" (click)="closeTopupModal()" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body p-4 text-center">
+        <div class="mb-3">
+          <img
+            *ngIf="!qrLoadFailed"
+            [src]="pendingTopup.qr_url"
+            alt="Mã QR chuyển khoản nạp ví"
+            class="img-fluid rounded-3 border p-2 bg-white"
+            style="max-width: 240px;"
+            (error)="qrLoadFailed = true" />
+          <div *ngIf="qrLoadFailed" class="p-4 bg-light rounded-3 border text-muted small">
+            <i class="bi bi-qr-code fs-1 d-block mb-2 text-dark"></i>
+            Không tải được ảnh QR trực tuyến — bạn vẫn có thể chuyển khoản theo thông tin bên dưới hoặc bấm xác nhận mô phỏng.
+          </div>
+        </div>
+
+        <div class="bg-light rounded-3 p-3 text-start small mb-3">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Ngân hàng</span>
+            <strong>{{ pendingTopup.bank_name }}</strong>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Số tài khoản</span>
+            <strong>{{ pendingTopup.account_no }}</strong>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Chủ tài khoản</span>
+            <strong>{{ pendingTopup.account_name }}</strong>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Số tiền</span>
+            <strong class="text-danger">{{ pendingTopup.amount | number:'1.0-0' }} đ</strong>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span class="text-muted">Nội dung CK</span>
+            <strong class="text-primary">{{ pendingTopup.transfer_memo }}</strong>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-success w-100 fw-bold py-2 rounded-3 mb-2"
+          [disabled]="confirmingTopup"
+          (click)="confirmDemoTopup()">
+          <span *ngIf="confirmingTopup" class="spinner-border spinner-border-sm me-2"></span>
+          <i *ngIf="!confirmingTopup" class="bi bi-check-circle-fill me-2"></i>
+          Xác nhận đã chuyển khoản (Mô phỏng)
+        </button>
+        <button type="button" class="btn btn-outline-secondary w-100 rounded-3" (click)="closeTopupModal()">
+          Đóng lại
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

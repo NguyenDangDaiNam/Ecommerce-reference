@@ -104,7 +104,12 @@
               </div>
               <div class="flex-grow-1">
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <span class="fw-bold text-dark">{{ product.seller?.full_name || 'Người bán #' + product.seller_id }}</span>
+                  <a [routerLink]="['/store', product.seller_id]" class="fw-bold text-dark text-decoration-none">
+                    {{ product.seller?.is_pro_store && product.seller?.store_name ? product.seller.store_name : (product.seller?.full_name || 'Người bán #' + product.seller_id) }}
+                  </a>
+                  <span *ngIf="product.seller?.is_pro_store" class="badge bg-warning text-dark">
+                    <i class="bi bi-patch-check-fill me-1"></i>Cửa hàng
+                  </span>
                   <span *ngIf="product.seller?.trust_score != null" class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
                     <i class="bi bi-shield-fill-check me-1"></i>Uy tín {{ product.seller.trust_score | number:'1.0-0' }}/100
                   </span>
