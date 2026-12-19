@@ -200,8 +200,32 @@
 
             <div class="card border-0 shadow-sm bg-white">
               <div class="card-body p-4">
-                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-3-circle-fill me-2"></i>Thông số vận chuyển</h6>
+                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-3-circle-fill me-2"></i>Thông số đồ cũ &amp; Vận chuyển</h6>
                 <div class="row g-4">
+                  <div class="col-md-6">
+                    <label for="product-manage-transfer-method" class="form-label text-muted fw-bold small text-uppercase">Hình thức nhận hàng *</label>
+                    <select id="product-manage-transfer-method" class="form-select" formControlName="transfer_method">
+                      <option value="1">Giao hàng tận nơi</option>
+                      <option value="2">Gặp mặt trực tiếp (O2O - 0đ ship)</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="product-manage-pickup-province" class="form-label text-muted fw-bold small text-uppercase">Khu vực / Tỉnh thành bán</label>
+                    <input id="product-manage-pickup-province" type="text" class="form-control" formControlName="pickup_province" list="seller-provinces-list" placeholder="VD: TP.HCM, Hà Nội, Đà Nẵng...">
+                    <datalist id="seller-provinces-list">
+                      <option *ngFor="let prov of provinces" [value]="prov"></option>
+                    </datalist>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="product-manage-condition-rating" class="form-label text-muted fw-bold small text-uppercase">Độ mới (1–10) *</label>
+                    <select id="product-manage-condition-rating" class="form-select" formControlName="condition_rating">
+                      <option *ngFor="let opt of conditionOptions" [value]="opt.value">{{ opt.label }}</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="product-manage-warranty-months" class="form-label text-muted fw-bold small text-uppercase">Bảo hành (tháng)</label>
+                    <input id="product-manage-warranty-months" type="number" min="0" max="60" class="form-control" formControlName="warranty_months" placeholder="0 nếu không bảo hành">
+                  </div>
                   <div class="col-md-4">
                     <label for="product-manage-weight-grams" class="form-label text-muted fw-bold small text-uppercase">Trọng lượng (Gram)</label>
                     <input id="product-manage-weight-grams" type="text" class="form-control" formControlName="weight_grams" (input)="onNumericInput($event, 'weight_grams')" placeholder="VD: 500">

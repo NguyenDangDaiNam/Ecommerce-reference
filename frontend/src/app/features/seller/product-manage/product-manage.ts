@@ -47,6 +47,20 @@ export class ProductManageComponent implements OnInit {
   showRejectModal = false;
   currentRejectReason = '';
 
+  readonly provinces = ['TP.HCM', 'Hà Nội', 'Đà Nẵng', 'Cần Thơ', 'Hải Phòng', 'Bình Dương', 'Đồng Nai'];
+  readonly conditionOptions = [
+    { value: '10', label: '10/10 – Như mới 100%' },
+    { value: '9', label: '9/10 – Gần như mới' },
+    { value: '8', label: '8/10 – Còn rất tốt' },
+    { value: '7', label: '7/10 – Còn tốt' },
+    { value: '6', label: '6/10 – Khá' },
+    { value: '5', label: '5/10 – Trung bình' },
+    { value: '4', label: '4/10 – Đã dùng nhiều' },
+    { value: '3', label: '3/10 – Cũ' },
+    { value: '2', label: '2/10 – Cũ nhiều' },
+    { value: '1', label: '1/10 – Cần sửa chữa/phụ tùng' }
+  ];
+
   ngOnInit() {
     this.initForm();
     this.loadProducts();
@@ -65,7 +79,8 @@ export class ProductManageComponent implements OnInit {
       d: [''], r: [''], c: [''],
       condition_rating: ['8', [Validators.required, Validators.min(1), Validators.max(10)]],
       warranty_months: ['0', Validators.min(0)],
-      transfer_method: ['1', Validators.required]
+      transfer_method: ['1', Validators.required],
+      pickup_province: ['TP.HCM']
     });
   }
 
@@ -196,7 +211,13 @@ export class ProductManageComponent implements OnInit {
     if (fileInput) fileInput.value = ''; 
 
     if (p) {
-      const patchData = { ...p };
+      const patchData: any = {
+        ...p,
+        transfer_method: String(p.transfer_method ?? 1),
+        condition_rating: String(p.condition_rating ?? 8),
+        warranty_months: String(p.warranty_months ?? 0),
+        pickup_province: p.pickup_province || ''
+      };
       if (p.dimensions && typeof p.dimensions === 'string' && p.dimensions.includes('x')) {
         const parts = p.dimensions.split('x');
         patchData.d = parts[0];
@@ -205,7 +226,12 @@ export class ProductManageComponent implements OnInit {
       }
       this.productForm.patchValue(patchData);
     } else {
-      this.productForm.reset({ condition_rating: '8', warranty_months: '0', transfer_method: '1' });
+      this.productForm.reset({
+        condition_rating: '8',
+        warranty_months: '0',
+        transfer_method: '1',
+        pickup_province: 'TP.HCM'
+      });
       this.selectedFiles = [];
     }
     this.showModal = true;
@@ -230,15 +256,36 @@ export class ProductManageComponent implements OnInit {
     const formData = new FormData();
     const formValue = this.productForm.value;
     const dimensions = `${formValue.d || 0}x${formValue.r || 0}x${formValue.c || 0}`;
-    
+
     Object.keys(formValue).forEach(key => {
-      if (!['d', 'r', 'c'].includes(key)) formData.append(key, formValue[key]);
+      if (['d', 'r', 'c'].includes(key)) return;
+      const val = formValue[key];
+      if (val === null || val === undefined) return;
+      const str = String(val).trim();
+      if (key === 'weight_grams' && str === '') return;
+      if (['video_url', 'description', 'pickup_province'].includes(key) && str === '') return;
+      formData.append(key, str);
     });
     formData.append('dimensions', dimensions);
     this.selectedFiles.forEach(file => formData.append('files', file));
 
-    const obs = this.isEditMode 
-      ? this.http.put(`${this.apiUrl}/products/${this.editingProductId}`, { ...formValue, dimensions })
+    const updatePayload: any = {
+      title: formValue.title?.trim(),
+      description: formValue.description?.trim() || null,
+      category_id: Number(formValue.category_id),
+      price: Number(formValue.price),
+      quantity: Number(formValue.quantity),
+      video_url: formValue.video_url?.trim() || null,
+      weight_grams: formValue.weight_grams !== '' && formValue.weight_grams !== null ? Number(formValue.weight_grams) : null,
+      dimensions,
+      condition_rating: Number(formValue.condition_rating || 8),
+      warranty_months: Number(formValue.warranty_months || 0),
+      transfer_method: Number(formValue.transfer_method || 1),
+      pickup_province: formValue.pickup_province?.trim() || null
+    };
+
+    const obs = this.isEditMode
+      ? this.http.put(`${this.apiUrl}/products/${this.editingProductId}`, updatePayload)
       : this.http.post(`${this.apiUrl}/products`, formData, { responseType: 'text' }); 
 
     obs.subscribe({
