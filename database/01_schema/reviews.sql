@@ -25,3 +25,14 @@ CREATE INDEX idx_review_rating ON review(rating);
 CREATE UNIQUE INDEX uq_review_order_product_buyer
     ON review(order_id, product_id, buyer_id)
     WHERE order_id IS NOT NULL AND is_deleted = FALSE;
+
+-- Two-way replies between the review's buyer and the product's seller
+CREATE TABLE review_reply (
+    reply_id SERIAL PRIMARY KEY,
+    review_id INT NOT NULL REFERENCES review(review_id) ON DELETE CASCADE,
+    sender_id INT NOT NULL REFERENCES "user"(user_id),
+    content TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_review_reply_review ON review_reply(review_id, created_at ASC);

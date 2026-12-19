@@ -136,6 +136,40 @@ class ReviewCreate(BaseModel):
     content: str | None = None
 
 
+class ReviewReplyCreate(BaseModel):
+    content: str = Field(..., min_length=1, max_length=1500)
+
+
+class ReviewReplyResponse(ORMModel):
+    reply_id: int
+    review_id: int
+    sender_id: int
+    sender_name: str | None = None
+    is_seller: bool = False
+    content: str
+    created_at: UTCDateTime
+
+    @model_validator(mode="before")
+    @classmethod
+    def _populate_sender_meta(cls, data):
+        if isinstance(data, dict):
+            return data
+        sender = getattr(data, "__dict__", {}).get("sender")
+        if sender is not None:
+            now = datetime.utcnow()
+            exp = getattr(sender, "store_expires_at", None)
+            if exp is not None and exp.tzinfo is not None:
+                exp = exp.replace(tzinfo=None)
+            is_pro = bool(getattr(sender, "is_pro_store", False) and (exp is None or exp > now))
+            store_name = getattr(sender, "store_name", None) if is_pro else None
+            display_name = store_name or getattr(sender, "full_name", None) or getattr(sender, "username", None)
+            try:
+                setattr(data, "sender_name", display_name)
+            except Exception:
+                pass
+        return data
+
+
 class ProductReviewResponse(ORMModel):
     """Review as embedded in a product page."""
 
@@ -149,6 +183,7 @@ class ProductReviewResponse(ORMModel):
     is_deleted: bool = False
     created_at: UTCDateTime
     reviewer: UserResponse | None = None
+    replies: list[ReviewReplyResponse] = []
 
 
 class ReviewResponse(ORMModel):
@@ -206,6 +241,13 @@ class ProductDetailResponse(ProductResponse):
     def _visible_reviews_newest_first(cls, reviews):
         visible = [r for r in reviews or [] if not getattr(r, "is_deleted", False)]
         return sorted(visible, key=lambda r: (r.created_at, r.review_id), reverse=True)
+
+    @model_validator(mode="after")
+    def _tag_seller_replies(self):
+        for rev in self.reviews:
+            for rep in rev.replies:
+                rep.is_seller = rep.sender_id == self.seller_id
+        return self
 
 
 class PaginatedProductResponse(BaseModel):

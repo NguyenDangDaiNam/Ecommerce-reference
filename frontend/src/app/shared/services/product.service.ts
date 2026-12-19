@@ -213,6 +213,10 @@ export class ProductService {
     return this.http.post<any>(`${this.apiUrl}/${productId}/questions/${questionId}/answer`, { answer_text });
   }
 
+  replyToReview(reviewId: number, content: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/reviews/${reviewId}/replies`, { content });
+  }
+
   getWishlistIds(): Observable<number[]> {
     return this.http.get<number[]>(`${environment.apiUrl}/users/me/wishlist/ids`);
   }

@@ -70,7 +70,6 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
         this.setImages();
         const thumbUrl = this.primaryImage?.image_url ? this.getFullImageUrl(this.primaryImage.image_url) : '';
         this.seoService.setProductSeo(product, thumbUrl);
-        this.loadQuestions(product.product_id);
         this.loadWishlistStatus(product.product_id);
         this.cdr.detectChanges();
       },
@@ -407,6 +406,47 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
       queryParams: {
         sellerId: this.product.seller_id,
         productId: this.product.product_id
+      }
+    });
+  }
+
+  replyDrafts: Record<number, string> = {};
+  replyingReviewId: number | null = null;
+  openReplyBoxIds = new Set<number>();
+
+  canReplyToReview(review: any): boolean {
+    if (!this.product || this.currentUserId === null) return false;
+    return this.currentUserId === review.buyer_id || this.currentUserId === this.product.seller_id;
+  }
+
+  toggleReplyBox(reviewId: number): void {
+    if (this.openReplyBoxIds.has(reviewId)) {
+      this.openReplyBoxIds.delete(reviewId);
+    } else {
+      this.openReplyBoxIds.add(reviewId);
+    }
+  }
+
+  submitReviewReply(review: any): void {
+    const content = (this.replyDrafts[review.review_id] || '').trim();
+    if (!content || this.replyingReviewId !== null) return;
+
+    this.replyingReviewId = review.review_id;
+    this.productService.replyToReview(review.review_id, content).subscribe({
+      next: (reply) => {
+        if (!Array.isArray(review.replies)) {
+          review.replies = [];
+        }
+        review.replies.push(reply);
+        this.replyDrafts[review.review_id] = '';
+        this.replyingReviewId = null;
+        this.uiService.showSuccess('Đã gửi phản hồi!');
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.replyingReviewId = null;
+        this.uiService.showError(extractErrorMessage(err, 'Không thể gửi phản hồi lúc này.'));
+        this.cdr.detectChanges();
       }
     });
   }

@@ -29,7 +29,8 @@ export class AdminLayoutComponent {
         { path: 'category-manage', label: 'Danh mục sản phẩm', icon: 'bi bi-tags' },
         { path: 'voucher-manage', label: 'Quản lý mã giảm giá', icon: 'bi bi-percent' },
         { path: 'reconciliation', label: 'Đối soát Thanh toán', icon: 'bi bi-bank2' },
-        { path: 'dispute-manage', label: 'Khiếu nại & Escrow', icon: 'bi bi-shield-exclamation' }
+        { path: 'dispute-manage', label: 'Khiếu nại đơn hàng', icon: 'bi bi-shield-exclamation' },
+        { path: 'review-manage', label: 'Báo cáo vi phạm', icon: 'bi bi-flag-fill' }
       ]
     },
     {

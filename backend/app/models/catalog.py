@@ -134,8 +134,27 @@ class Review(Base):
     order = relationship("Order")
     product = relationship("Product", back_populates="reviews")
     reviewer = relationship("User", back_populates="reviews")
+    replies = relationship(
+        "ReviewReply",
+        back_populates="review",
+        cascade="all, delete-orphan",
+        order_by="ReviewReply.created_at.asc()",
+    )
 
     __table_args__ = (CheckConstraint("rating BETWEEN 1 AND 5", name="check_review_rating"),)
+
+
+class ReviewReply(Base):
+    __tablename__ = "review_reply"
+
+    reply_id = Column(Integer, primary_key=True, index=True)
+    review_id = Column(Integer, ForeignKey("review.review_id", ondelete="CASCADE"), nullable=False, index=True)
+    sender_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    review = relationship("Review", back_populates="replies")
+    sender = relationship("User")
 
 
 class ProductReport(Base):

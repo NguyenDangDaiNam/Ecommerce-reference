@@ -24,6 +24,8 @@ from app.schemas import (
     ProductReviewResponse,
     ProductUpdate,
     ReviewCreate,
+    ReviewReplyCreate,
+    ReviewReplyResponse,
     ReviewResponse,
     StatusUpdate,
     ZeroResultRecoveryResponse,
@@ -391,3 +393,16 @@ def answer_product_question(
     db: Session = Depends(get_db),
 ):
     return crud_product.answer_question(db, product_id, question_id, current_user, payload.answer_text)
+
+
+# ---------- review replies (buyer <-> seller only) ----------
+
+
+@router.post("/reviews/{review_id}/replies", response_model=ReviewReplyResponse, status_code=status.HTTP_201_CREATED)
+def reply_to_review(
+    review_id: int,
+    payload: ReviewReplyCreate,
+    current_user: User = Depends(any_user),
+    db: Session = Depends(get_db),
+):
+    return crud_product.create_review_reply(db, review_id, current_user.user_id, payload.content)

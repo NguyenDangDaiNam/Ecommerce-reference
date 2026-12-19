@@ -9,7 +9,7 @@ from app.core.constants import OrderStatus, ProductStatus, ReportStatus, RoleId
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.slug import generate_unique_slug, slugify
 from app.crud.base import CRUDBase
-from app.models import Category, Order, OrderDetail, Product, ProductImage, ProductQuestion, ProductReport, Review, SearchLog, User, WalletTransaction
+from app.models import Category, Order, OrderDetail, Product, ProductImage, ProductQuestion, ProductReport, Review, ReviewReply, SearchLog, User, WalletTransaction
 from app.schemas import ProductReportCreate, ReviewCreate
 
 NEWEST_FIRST = (Product.created_at.desc(), Product.product_id.desc())
@@ -44,6 +44,7 @@ class CRUDProduct(CRUDBase[Product]):
             .options(
                 joinedload(Product.product_images),
                 joinedload(Product.reviews).joinedload(Review.reviewer),
+                joinedload(Product.reviews).joinedload(Review.replies).joinedload(ReviewReply.sender),
                 joinedload(Product.seller),
             )
             .filter(Product.product_id == product_id, Product.is_deleted == False)
@@ -56,6 +57,7 @@ class CRUDProduct(CRUDBase[Product]):
             .options(
                 joinedload(Product.product_images),
                 joinedload(Product.reviews).joinedload(Review.reviewer),
+                joinedload(Product.reviews).joinedload(Review.replies).joinedload(ReviewReply.sender),
                 joinedload(Product.seller),
             )
             .filter(Product.slug == slug, Product.is_deleted == False)
@@ -713,6 +715,49 @@ class CRUDProduct(CRUDBase[Product]):
         q.asker_name = q.asker.full_name if q.asker else None
         q.answerer_name = answerer.full_name
         return q
+
+    def create_review_reply(self, db: Session, review_id: int, sender_id: int, content: str) -> dict:
+        review = (
+            db.query(Review)
+            .options(joinedload(Review.product))
+            .filter(Review.review_id == review_id, Review.is_deleted == False)
+            .first()
+        )
+        if not review or not review.product:
+            raise NotFoundError("Không tìm thấy đánh giá.")
+
+        seller_id = review.product.seller_id
+        if sender_id not in (review.buyer_id, seller_id):
+            raise ForbiddenError("Chỉ người mua đã viết đánh giá này và người bán sản phẩm mới có thể phản hồi.")
+
+        text = content.strip()
+        if not text:
+            raise BadRequestError("Nội dung phản hồi không được để trống.")
+
+        reply = ReviewReply(review_id=review_id, sender_id=sender_id, content=text)
+        db.add(reply)
+        db.commit()
+        db.refresh(reply)
+
+        sender = db.get(User, sender_id)
+        now = datetime.utcnow()
+        sender_name = None
+        if sender is not None:
+            exp = sender.store_expires_at
+            if exp is not None and exp.tzinfo is not None:
+                exp = exp.replace(tzinfo=None)
+            is_pro = bool(sender.is_pro_store and (exp is None or exp > now))
+            sender_name = (sender.store_name if is_pro else None) or sender.full_name or sender.username
+
+        return {
+            "reply_id": reply.reply_id,
+            "review_id": reply.review_id,
+            "sender_id": reply.sender_id,
+            "sender_name": sender_name,
+            "is_seller": reply.sender_id == seller_id,
+            "content": reply.content,
+            "created_at": reply.created_at,
+        }
 
 
 crud_product = CRUDProduct(Product)

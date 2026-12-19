@@ -41,6 +41,10 @@ export const adminRoutes: Routes = [
       {
         path: 'dispute-manage',
         loadComponent: () => import('../moderator/dispute-manage/dispute-manage').then(m => m.DisputeManageComponent)
+      },
+      {
+        path: 'review-manage',
+        loadComponent: () => import('../moderator/review-manage/review-manage').then(m => m.ReviewManageComponent)
       }
     ]
   }
