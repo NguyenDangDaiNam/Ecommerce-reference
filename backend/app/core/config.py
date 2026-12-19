@@ -85,6 +85,9 @@ class Settings(BaseSettings):
             self.DATABASE_URL = (
                 f"postgresql+psycopg2://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
             )
+        elif self.DATABASE_URL.startswith("postgres://"):
+            # Render/Heroku-style DSN; map to psycopg2 explicitly.
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgres://", "postgresql+psycopg2://", 1)
         elif self.DATABASE_URL.startswith("postgresql://"):
             # SQLAlchemy 2.1 maps the bare scheme to psycopg 3; we ship psycopg2.
             self.DATABASE_URL = self.DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
