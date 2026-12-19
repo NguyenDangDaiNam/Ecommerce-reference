@@ -1,69 +1,148 @@
-import { Component, signal, OnInit, OnDestroy, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, signal, OnInit, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 import { ProductService } from '../../shared/services/product.service';
-import { Product } from '../../core/models';
+import { CategoryService } from '../../shared/services/category.service';
+import { UIService } from '../../core/services/ui.service';
+import { Category, Product } from '../../core/models';
 import { mediaUrl } from '../../core/utils/media-url';
 
-/**
- * Home Component - Professional E-commerce Landing Page
- * Manages product carousel, authentication state, and customer interactions
- */
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, FormsModule],
   templateUrl: './home.html',
   styleUrl: './home.scss'
 })
-export class HomeComponent implements OnInit, OnDestroy {
+export class HomeComponent implements OnInit {
   private authService = inject(AuthService);
   private productService = inject(ProductService);
+  private categoryService = inject(CategoryService);
+  private uiService = inject(UIService);
+  private router = inject(Router);
 
-  latestProducts = signal<Product[]>([]);
-  totalAvailable = signal<number>(0);
-
-  // ===== AUTHENTICATION STATE =====
-  /** User authentication state */
   isLoggedIn = this.authService.isLoggedIn;
-
-  /** Current logged-in user's full name */
   currentUser = this.authService.currentUser;
 
-  // ===== CAROUSEL STATE =====
-  /** Current slide index for product carousel */
-  currentSlide = signal(0);
+  categories = signal<Category[]>([]);
+  latestProducts = signal<Product[]>([]);
+  loadingProducts = signal<boolean>(true);
+  activeTab = signal<'all' | 'direct' | 'delivery'>('all');
+  wishlistIds = signal<Set<number>>(new Set());
 
-  /** Support agent online status */
-  isAgentOnline = signal(true);
+  heroSearch = '';
+  heroProvince = '';
+  readonly provinces = ['TP.HCM', 'Hà Nội', 'Đà Nẵng'];
 
-  /** Product showcase carousel data */
-  carouselImages = [
-    { src: '/assets/images/carousel-1.png', alt: 'Sản phẩm mỹ phẩm chính hãng' },
-    { src: '/assets/images/carousel-2.png', alt: 'Sản phẩm điện tử đã qua sử dụng' }
-  ];
-
-  /** Auto-slide interval reference */
-  private slideInterval?: number;
-
-  // ===== LIFECYCLE HOOKS =====
-  /**
-   * Initialize component - Set up carousel and load user data
-   */
   ngOnInit() {
-    this.startAutoSlide();
+    this.loadCategories();
     this.loadLatestProducts();
+    this.loadWishlist();
   }
 
-  private loadLatestProducts() {
-    this.productService.getProducts({ skip: 0, limit: 8, sort_by: 'created_at' }).subscribe({
-      next: (items) => {
-        this.latestProducts.set(items || []);
-        this.totalAvailable.set((items || []).length);
+  private loadCategories() {
+    this.categoryService.getCategories().subscribe({
+      next: (cats) => {
+        this.categories.set((cats || []).filter(c => !c.is_deleted));
       },
       error: () => {}
     });
+  }
+
+  private loadLatestProducts(transferMethod?: number) {
+    this.loadingProducts.set(true);
+    this.productService.getProductsPaged({
+      page: 1,
+      page_size: 12,
+      transfer_method: transferMethod,
+      sort_by: 'created_at'
+    }).subscribe({
+      next: (res) => {
+        this.latestProducts.set(res.items || []);
+        this.loadingProducts.set(false);
+      },
+      error: () => {
+        this.loadingProducts.set(false);
+      }
+    });
+  }
+
+  private loadWishlist() {
+    if (!this.authService.isLoggedIn()) return;
+    this.productService.getWishlistIds().subscribe({
+      next: (ids) => this.wishlistIds.set(new Set(ids || [])),
+      error: () => {}
+    });
+  }
+
+  selectTab(tab: 'all' | 'direct' | 'delivery') {
+    this.activeTab.set(tab);
+    if (tab === 'direct') {
+      this.loadLatestProducts(2);
+    } else if (tab === 'delivery') {
+      this.loadLatestProducts(1);
+    } else {
+      this.loadLatestProducts(undefined);
+    }
+  }
+
+  submitHeroSearch() {
+    const queryParams: any = {};
+    if (this.heroSearch.trim()) queryParams.search = this.heroSearch.trim();
+    if (this.heroProvince) queryParams.province = this.heroProvince;
+    this.router.navigate(['/shop'], { queryParams });
+  }
+
+  goToCategory(categoryId: number) {
+    const queryParams: any = { category_id: categoryId };
+    if (this.heroProvince) queryParams.province = this.heroProvince;
+    this.router.navigate(['/shop'], { queryParams });
+  }
+
+  goToPostListing() {
+    if (this.authService.isLoggedIn()) {
+      this.router.navigate(['/seller/product-manage']);
+    } else {
+      const modal = document.getElementById('loginModal');
+      if (modal) (window as any).bootstrap.Modal.getOrCreateInstance(modal).show();
+    }
+  }
+
+  isWishlisted(productId: number): boolean {
+    return this.wishlistIds().has(productId);
+  }
+
+  toggleWishlist(product: Product, event: Event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.authService.isLoggedIn()) {
+      const modal = document.getElementById('loginModal');
+      if (modal) (window as any).bootstrap.Modal.getOrCreateInstance(modal).show();
+      return;
+    }
+    const pid = product.product_id;
+    const current = new Set(this.wishlistIds());
+    if (current.has(pid)) {
+      this.productService.removeFromWishlist(pid).subscribe({
+        next: () => {
+          current.delete(pid);
+          this.wishlistIds.set(current);
+          this.uiService.showInfo('Đã bỏ khỏi mục đã lưu.');
+        },
+        error: () => {}
+      });
+    } else {
+      this.productService.addToWishlist(pid).subscribe({
+        next: () => {
+          current.add(pid);
+          this.wishlistIds.set(current);
+          this.uiService.showSuccess('Đã lưu sản phẩm!');
+        },
+        error: () => {}
+      });
+    }
   }
 
   getProductImage(product: Product): string {
@@ -72,70 +151,35 @@ export class HomeComponent implements OnInit, OnDestroy {
     return mediaUrl(primary?.image_url || '', 'assets/images/placeholder.png');
   }
 
-  logoutHero() {
-    this.authService.logout();
+  getImageCount(product: Product): number {
+    return (product.product_images || []).length;
   }
 
-  /**
-   * Cleanup - Stop auto-slide interval
-   */
-  ngOnDestroy() {
-    this.stopAutoSlide();
+  getCategoryIcon(name: string): string {
+    const lower = (name || '').toLowerCase();
+    if (lower.includes('điện tử')) return 'bi-laptop';
+    if (lower.includes('gia dụng')) return 'bi-house-gear';
+    if (lower.includes('trang trí')) return 'bi-lamp';
+    if (lower.includes('quần áo')) return 'bi-person-standing-dress';
+    if (lower.includes('thời trang')) return 'bi-bag-heart';
+    if (lower.includes('phụ kiện')) return 'bi-watch';
+    if (lower.includes('sách')) return 'bi-book';
+    if (lower.includes('đồ chơi')) return 'bi-controller';
+    return 'bi-grid';
   }
 
-  // ===== CAROUSEL CONTROL METHODS =====
-  /**
-   * Start automatic carousel sliding every 5 seconds
-   * Respects user pause when manually navigating
-   */
-  private startAutoSlide() {
-    this.slideInterval = window.setInterval(() => {
-      this.nextSlide();
-    }, 5000);
-  }
-
-  /**
-   * Stop the auto-slide interval
-   */
-  private stopAutoSlide() {
-    if (this.slideInterval) {
-      clearInterval(this.slideInterval);
-    }
-  }
-
-  /**
-   * Navigate to next slide in carousel
-   */
-  nextSlide() {
-    this.currentSlide.update(current =>
-      (current + 1) % this.carouselImages.length
-    );
-  }
-
-  /**
-   * Navigate to previous slide in carousel
-   */
-  prevSlide() {
-    this.currentSlide.update(current =>
-      current === 0 ? this.carouselImages.length - 1 : current - 1
-    );
-  }
-
-  /**
-   * Jump directly to a specific slide
-   * @param index Slide index (0-based)
-   */
-  goToSlide(index: number) {
-    if (index >= 0 && index < this.carouselImages.length) {
-      this.currentSlide.set(index);
-    }
-  }
-
-  // ===== AUTHENTICATION METHODS =====
-  /**
-   * No need to sync from localStorage; AuthService manages session state using sessionStorage.
-   */
-  private loadUserData() {
-    // intentionally empty; AuthService signals handle current login status
+  getRelativeTime(dateStr?: string): string {
+    if (!dateStr) return 'Mới đăng';
+    const created = new Date(dateStr).getTime();
+    if (!Number.isFinite(created)) return 'Mới đăng';
+    const diffMs = Date.now() - created;
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'Vừa đăng';
+    if (diffMin < 60) return `${diffMin} phút trước`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour} giờ trước`;
+    const diffDay = Math.floor(diffHour / 24);
+    if (diffDay < 30) return `${diffDay} ngày trước`;
+    return `${Math.floor(diffDay / 30)} tháng trước`;
   }
 }

@@ -1,15 +1,14 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule, Router, NavigationEnd } from '@angular/router';
-import { filter } from 'rxjs/operators';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { ProductService } from '../../shared/services/product.service';
 import { CategoryService } from '../../shared/services/category.service';
 import { Product, Category } from '../../core/models';
 import { environment } from '../../../environments/environment';
 import { CartService } from '../../core/services/cart.service';
 import { UIService } from '../../core/services/ui.service';
-import { forkJoin } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
@@ -19,7 +18,7 @@ import { AuthService } from '../../core/services/auth.service';
   templateUrl: './shop.html',
   styleUrls: ['./shop.scss']
 })
-export class ShopComponent implements OnInit {
+export class ShopComponent implements OnInit, OnDestroy {
   allProductsCount = 0;
   totalFiltered = 0;
   products: Product[] = [];
@@ -28,8 +27,11 @@ export class ShopComponent implements OnInit {
 
   currentPage = 1;
   totalPages = 1;
-  itemsPerPage = 9;
+  itemsPerPage = 12;
   loading = false;
+
+  // Collapsible Advanced Search Panel
+  showAdvancedFilters = false;
 
   // Filters & Sorting (server-side)
   searchQuery = '';
@@ -49,6 +51,8 @@ export class ShopComponent implements OnInit {
   private autocompleteTimer: any = null;
   zeroResultRecovery: { popular_queries: string[]; suggested_products: Product[] } | null = null;
   wishlistIds = new Set<number>();
+
+  private routeSub?: Subscription;
 
   readonly provinces = ['TP.HCM', 'Hà Nội', 'Đà Nẵng'];
   readonly sortOptions = [
@@ -76,19 +80,38 @@ export class ShopComponent implements OnInit {
     private authService: AuthService,
     private cdr: ChangeDetectorRef,
     private router: Router,
+    private route: ActivatedRoute,
     private uiService: UIService
-  ) {
-    this.router.events.pipe(
-      filter(event => event instanceof NavigationEnd),
-      filter(event => (event as NavigationEnd).urlAfterRedirects === '/shop')
-    ).subscribe(() => {
-      this.initialLoad();
+  ) {}
+
+  ngOnInit() {
+    this.loadCategories();
+    this.loadWishlistIds();
+
+    // Sync filters with URL queryParams (from Header Mega-Menu, Header Search, Homepage)
+    this.routeSub = this.route.queryParams.subscribe((params) => {
+      const catParam = params['category_id'];
+      this.selectedCategoryId = catParam !== undefined && catParam !== '' ? Number(catParam) : null;
+      this.searchQuery = params['search'] || '';
+      this.selectedProvince = params['province'] || '';
+      const transferParam = params['transfer_method'];
+      this.selectedTransferMethod = transferParam !== undefined && transferParam !== '' ? Number(transferParam) : null;
+      this.fetchFilteredProducts(1);
     });
   }
 
-  ngOnInit() {
-    this.initialLoad();
-    this.loadWishlistIds();
+  ngOnDestroy() {
+    this.routeSub?.unsubscribe();
+  }
+
+  private loadCategories() {
+    this.categoryService.getCategories().subscribe({
+      next: (cats) => {
+        this.categories = (cats || []).filter(c => !c.is_deleted);
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
   }
 
   private loadWishlistIds() {
@@ -103,6 +126,26 @@ export class ShopComponent implements OnInit {
       },
       error: () => {}
     });
+  }
+
+  toggleAdvancedFilters() {
+    this.showAdvancedFilters = !this.showAdvancedFilters;
+  }
+
+  get activeAdvancedCount(): number {
+    let count = 0;
+    if (this.priceMin !== null || this.priceMax !== null) count++;
+    if (this.minCondition !== null) count++;
+    if (this.selectedTransferMethod !== null) count++;
+    if (this.minRating !== null) count++;
+    if (this.hasWarranty) count++;
+    return count;
+  }
+
+  applyPricePreset(min: number | null, max: number | null) {
+    this.priceMin = min;
+    this.priceMax = max;
+    this.fetchFilteredProducts(1);
   }
 
   isWishlisted(productId: number): boolean {
@@ -120,19 +163,19 @@ export class ShopComponent implements OnInit {
       this.productService.removeFromWishlist(pid).subscribe({
         next: () => {
           this.wishlistIds.delete(pid);
-          this.uiService.showInfo('Đã bỏ khỏi danh sách yêu thích.');
+          this.uiService.showInfo('Đã bỏ khỏi mục đã lưu.');
           this.cdr.detectChanges();
         },
-        error: () => this.uiService.showError('Không thể cập nhật danh sách yêu thích.')
+        error: () => this.uiService.showError('Không thể cập nhật mục đã lưu.')
       });
     } else {
       this.productService.addToWishlist(pid).subscribe({
         next: () => {
           this.wishlistIds.add(pid);
-          this.uiService.showSuccess('Đã lưu vào danh sách yêu thích!');
+          this.uiService.showSuccess('Đã lưu vào mục yêu thích!');
           this.cdr.detectChanges();
         },
-        error: () => this.uiService.showError('Không thể lưu vào danh sách yêu thích.')
+        error: () => this.uiService.showError('Không thể lưu sản phẩm.')
       });
     }
   }
@@ -141,6 +184,11 @@ export class ShopComponent implements OnInit {
     if (!this.selectedCategoryId) return this.defaultChips;
     const cat = this.categories.find(c => c.category_id === this.selectedCategoryId);
     return (cat && this.chipsByCategoryName[cat.name]) || this.defaultChips;
+  }
+
+  get selectedCategoryName(): string {
+    if (!this.selectedCategoryId) return 'Tất cả sản phẩm';
+    return this.categories.find(c => c.category_id === this.selectedCategoryId)?.name || 'Sản phẩm';
   }
 
   get hasActiveFilters(): boolean {
@@ -156,30 +204,6 @@ export class ShopComponent implements OnInit {
       this.hasWarranty ||
       this.sortBy !== 'created_at'
     );
-  }
-
-  private initialLoad() {
-    this.loading = true;
-    forkJoin({
-      categories: this.categoryService.getCategories(),
-      paged: this.productService.getProductsPaged({
-        page: 1,
-        page_size: this.itemsPerPage,
-        sort_by: this.sortBy
-      })
-    }).subscribe({
-      next: (result) => {
-        this.categories = result.categories.filter(c => !c.is_deleted);
-        this.applyPagedResult(result.paged);
-        this.loading = false;
-        this.cdr.detectChanges();
-      },
-      error: (error) => {
-        console.error('Lỗi tải dữ liệu:', error);
-        this.loading = false;
-        this.uiService.showError('Không thể tải dữ liệu cửa hàng.');
-      }
-    });
   }
 
   private applyPagedResult(res: {
@@ -203,7 +227,7 @@ export class ShopComponent implements OnInit {
   }
 
   private loadZeroResultRecovery() {
-    this.productService.getZeroResultSuggestions(this.searchQuery.trim(), 6).subscribe({
+    this.productService.getZeroResultSuggestions(this.searchQuery.trim(), 8).subscribe({
       next: (res) => {
         this.zeroResultRecovery = {
           popular_queries: res.popular_queries || [],
@@ -326,6 +350,7 @@ export class ShopComponent implements OnInit {
     this.selectedTransferMethod = null;
     this.hasWarranty = false;
     this.sortBy = 'created_at';
+    this.router.navigate(['/shop'], { queryParams: {} });
     this.fetchFilteredProducts(1);
   }
 
@@ -360,6 +385,24 @@ export class ShopComponent implements OnInit {
       return `${base}${path.startsWith('/') ? '' : '/'}${path}`;
     }
     return path;
+  }
+
+  getImageCount(product: Product): number {
+    return (product.product_images || []).length;
+  }
+
+  getRelativeTime(dateStr?: string): string {
+    if (!dateStr) return 'Mới đăng';
+    const created = new Date(dateStr).getTime();
+    if (!Number.isFinite(created)) return 'Mới đăng';
+    const diffMin = Math.floor((Date.now() - created) / 60000);
+    if (diffMin < 1) return 'Vừa đăng';
+    if (diffMin < 60) return `${diffMin} phút trước`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour} giờ trước`;
+    const diffDay = Math.floor(diffHour / 24);
+    if (diffDay < 30) return `${diffDay} ngày trước`;
+    return `${Math.floor(diffDay / 30)} tháng trước`;
   }
 
   formatPrice(value: number | string): string {

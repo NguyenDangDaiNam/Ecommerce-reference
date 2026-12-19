@@ -377,7 +377,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
   estimatedShippingText(): string {
     if (!this.product) return '';
     if (this.product.transfer_method === 2) {
-      return 'Miễn phí (Gặp mặt kiểm hàng O2O)';
+      return 'Miễn phí (Gặp trực tiếp kiểm hàng)';
     }
     const weight = Number(this.product.weight_grams || 500);
     const extraSteps = Math.ceil(Math.max(0, weight - 1000) / 500);

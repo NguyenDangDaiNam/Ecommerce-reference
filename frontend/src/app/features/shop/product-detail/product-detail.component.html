@@ -113,14 +113,14 @@
                   <span><i class="bi bi-geo-alt-fill me-1 text-danger"></i>{{ product.pickup_province || product.seller?.address || 'Toàn quốc' }}</span>
                   <span>
                     <i class="bi me-1 text-primary" [ngClass]="product.transfer_method === 2 ? 'bi-people-fill' : 'bi-truck'"></i>
-                    {{ product.transfer_method === 2 ? 'Gặp mặt kiểm hàng (O2O - 0đ ship)' : 'Giao hàng toàn quốc' }}
+                    {{ product.transfer_method === 2 ? 'Gặp trực tiếp (Miễn phí ship)' : 'Giao tận nơi toàn quốc' }}
                   </span>
                 </div>
               </div>
             </div>
             <div class="mt-2 pt-2 border-top small text-success d-flex align-items-center">
               <i class="bi bi-lock-fill me-2"></i>
-              <span><strong>OldShop Escrow:</strong> Tiền được giữ đảm bảo cho đến khi bạn xác nhận nhận đúng hàng.</span>
+              <span><strong>Bảo vệ người mua:</strong> Sàn giữ hộ tiền và chỉ chuyển cho người bán khi bạn nhận đúng hàng.</span>
             </div>
           </div>
 
@@ -261,7 +261,7 @@
                 <div class="p-4 bg-light rounded-4 shadow-sm h-100">
                   <h5 class="fw-bold mb-2 text-dark"><i class="bi bi-question-circle-fill me-2 text-warning"></i>Đặt câu hỏi cho người bán</h5>
                   <p class="small text-muted mb-3">
-                    Hỏi rõ tình trạng vết xước, phụ kiện đi kèm, thời gian sử dụng hoặc địa điểm xem hàng trực tiếp (O2O).
+                    Hỏi rõ tình trạng vết xước, phụ kiện đi kèm, thời gian sử dụng hoặc địa điểm hẹn xem hàng trực tiếp.
                   </p>
                   <div class="mb-3">
                     <textarea

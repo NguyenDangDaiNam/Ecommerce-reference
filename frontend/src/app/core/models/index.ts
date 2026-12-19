@@ -118,7 +118,9 @@ export interface OrderDetail {
 export interface Category {
   category_id: number;
   name: string;
+  slug?: string;
   description: string;
+  parent_id?: number | null;
   is_deleted: boolean;
   id?: number;
 }

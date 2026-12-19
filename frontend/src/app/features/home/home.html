@@ -1,243 +1,240 @@
-<!-- ===== HERO SECTION ===== -->
-<header class="hero-header">
-  <div class="hero-background"></div>
-  <div class="hero-overlay"></div>
-
-  <!-- <nav class="navbar navbar-expand-lg navbar-custom w-100">
-    <div class="container"> <a class="navbar-brand" routerLink="/">
-        <i class="fas fa-shopping-bag"></i> <span>Oldshop</span>
-      </a>
+<div class="home-page">
+  <!-- ===== COMPACT HERO BANNER + QUICK SEARCH ===== -->
+  <section class="home-hero-strip">
+    <div class="container-xl px-3">
+      <div class="text-center mb-3">
+        <h1 class="hero-headline mb-1">Giá tốt, gần bạn, mua bán đồ cũ yên tâm!</h1>
+        <p class="hero-subline mb-0" *ngIf="isLoggedIn()">
+          Xin chào <strong>{{ currentUser()?.full_name || currentUser()?.username }}</strong> — hôm nay bạn muốn tìm món đồ gì?
+        </p>
+        <p class="hero-subline mb-0" *ngIf="!isLoggedIn()">
+          Tin đăng có kiểm duyệt • Gặp trực tiếp hoặc giao tận nơi • Giữ tiền đến khi nhận hàng
+        </p>
       </div>
-  </nav> -->
 
-  <div class="hero-content">
-    <div class="container text-center"> <div class="row justify-content-center">
-        <div class="col-lg-8 hero-text-box">
-          @if (isLoggedIn()) {
-            <h1 class="hero-title">Chào mừng trở lại,<br> {{ currentUser()?.full_name || currentUser()?.username }}!</h1>
-            <p class="hero-subtitle">Khám phá các món đồ cũ đã được kiểm duyệt, thanh toán an toàn qua OldShop Escrow.</p>
-            <div class="hero-actions justify-content-center">
-              <a routerLink="/shop" class="btn btn-primary btn-lg">Khám phá cửa hàng</a>
-              <a routerLink="/customer/cart" class="btn btn-outline-light btn-lg">Xem giỏ hàng</a>
-            </div>
-          } @else {
-            <h1 class="hero-title">NÂNG TẦM TRẢI NGHIỆM MUA BÁN ĐỒ CŨ</h1>
-            <p class="hero-subtitle">Chất lượng đảm bảo • Thanh toán an toàn • Giao hàng toàn quốc</p>
-            <div class="hero-actions justify-content-center" *ngIf="!isLoggedIn()">
-              <a routerLink="/shop" class="btn btn-primary btn-lg">Khám phá ngay</a>
-              <a href="#" data-bs-toggle="modal" data-bs-target="#loginModal" class="btn btn-outline-light btn-lg">Đăng nhập</a>
-            </div>
-            <div class="hero-actions justify-content-center" *ngIf="isLoggedIn()">
-              <a routerLink="/shop" class="btn btn-primary btn-lg">Khám phá ngay</a>
-              <button class="btn btn-outline-light btn-lg" (click)="logoutHero()">Đăng xuất</button>
-            </div>
-          }
+      <!-- Centered Quick Search Bar -->
+      <div class="hero-search-card mx-auto">
+        <i class="bi bi-search text-muted ms-3 fs-5"></i>
+        <input
+          type="text"
+          class="hero-search-input flex-grow-1"
+          placeholder="Tìm điện thoại, laptop, đồ gia dụng, sách cũ..."
+          [(ngModel)]="heroSearch"
+          (keyup.enter)="submitHeroSearch()" />
+
+        <div class="hero-divider d-none d-sm-block"></div>
+
+        <div class="d-none d-sm-flex align-items-center px-2">
+          <i class="bi bi-geo-alt-fill text-warning me-1"></i>
+          <select class="hero-province-select" [(ngModel)]="heroProvince" aria-label="Chọn khu vực">
+            <option value="">Toàn quốc</option>
+            <option *ngFor="let p of provinces" [value]="p">{{ p }}</option>
+          </select>
         </div>
+
+        <button type="button" class="hero-search-btn" (click)="submitHeroSearch()">
+          Tìm kiếm
+        </button>
       </div>
     </div>
-  </div>
-</header>
+  </section>
 
-<!-- ===== PRODUCT SHOWCASE SECTION ===== -->
-<section class="showcase-section" id="showcase">
-  <div class="container">
-    <div class="row align-items-center g-5">
-      <!-- Product Carousel - Left Column (wider for better visuals) -->
-      <div class="col-lg-8">
-        <div class="carousel-wrapper">
-          <div class="carousel-container">
-            <!-- Product Slides -->
-            @for (image of carouselImages; track image.src; let i = $index) {
-              <div class="carousel-slide" [class.active]="i === currentSlide()">
-                <img 
-                  [src]="image.src" 
-                  [alt]="image.alt" 
-                  class="carousel-image"
-                  loading="lazy">
-              </div>
-            }
+  <!-- ===== HORIZONTAL CATEGORY ICON STRIP ===== -->
+  <section class="category-strip-section">
+    <div class="container-xl px-3">
+      <div class="category-strip-card">
+        <button type="button" class="cat-tile" routerLink="/shop">
+          <span class="cat-icon-circle cat-all"><i class="bi bi-grid-fill"></i></span>
+          <span class="cat-label">Tất cả</span>
+        </button>
+
+        <button
+          *ngFor="let cat of categories(); let idx = index"
+          type="button"
+          class="cat-tile"
+          (click)="goToCategory(cat.category_id)">
+          <span class="cat-icon-circle" [ngClass]="'cat-tone-' + (idx % 6)">
+            <i class="bi" [ngClass]="getCategoryIcon(cat.name)"></i>
+          </span>
+          <span class="cat-label">{{ cat.name }}</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== IMMEDIATE PRODUCT FEED (ABOVE THE FOLD) ===== -->
+  <section class="feed-section py-4">
+    <div class="container-xl px-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+          <h2 class="feed-title mb-0">Tin đăng mới nhất</h2>
+          <p class="small text-muted mb-0">Đồ cũ chất lượng vừa được duyệt trên OldShop</p>
+        </div>
+
+        <!-- Quick delivery filter tabs -->
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="btn-group feed-tabs" role="group" aria-label="Lọc nhanh hình thức nhận hàng">
+            <button
+              type="button"
+              class="btn btn-sm"
+              [ngClass]="activeTab() === 'all' ? 'btn-dark text-white' : 'btn-outline-secondary bg-white'"
+              (click)="selectTab('all')">
+              Tất cả
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              [ngClass]="activeTab() === 'direct' ? 'btn-dark text-white' : 'btn-outline-secondary bg-white'"
+              (click)="selectTab('direct')">
+              <i class="bi bi-geo-alt me-1"></i>Gặp trực tiếp
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              [ngClass]="activeTab() === 'delivery' ? 'btn-dark text-white' : 'btn-outline-secondary bg-white'"
+              (click)="selectTab('delivery')">
+              <i class="bi bi-truck me-1"></i>Giao tận nơi
+            </button>
           </div>
 
-          <!-- Navigation Buttons -->
-          <button 
-            class="carousel-btn prev" 
-            (click)="prevSlide()" 
-            aria-label="Sản phẩm trước">
-            <i class="fas fa-chevron-left"></i>
-          </button>
-          <button 
-            class="carousel-btn next" 
-            (click)="nextSlide()" 
-            aria-label="Sản phẩm tiếp theo">
-            <i class="fas fa-chevron-right"></i>
-          </button>
+          <a routerLink="/shop" class="btn btn-sm btn-warning fw-bold rounded-pill px-3 text-dark">
+            Xem tất cả <i class="bi bi-arrow-right-short"></i>
+          </a>
+        </div>
+      </div>
 
-          <!-- Slide Indicators -->
-          <div class="carousel-indicators">
-            @for (image of carouselImages; track image.src; let i = $index) {
+      <!-- Loading -->
+      <div *ngIf="loadingProducts()" class="text-center py-5">
+        <div class="spinner-border text-warning" role="status">
+          <span class="visually-hidden">Đang tải...</span>
+        </div>
+      </div>
+
+      <!-- Product Cards Grid (4 cols desktop) -->
+      <div *ngIf="!loadingProducts() && latestProducts().length > 0" class="row g-3">
+        <div class="col-xl-3 col-lg-4 col-md-6 col-6" *ngFor="let product of latestProducts()">
+          <a
+            [routerLink]="['/shop/product', product.slug || product.product_id]"
+            class="feed-card card h-100 text-decoration-none text-dark">
+            <div class="feed-img-wrap">
+              <img
+                [src]="getProductImage(product)"
+                [alt]="product.title"
+                class="feed-img"
+                loading="lazy" />
+
+              <!-- Condition pill -->
+              <span *ngIf="product.condition_rating" class="pill-condition">
+                Mới {{ product.condition_rating }}/10
+              </span>
+
+              <!-- Wishlist heart -->
               <button
-                class="indicator-dot"
-                [class.active]="i === currentSlide()"
-                (click)="goToSlide(i)"
-                [attr.aria-label]="'Xem sản phẩm ' + (i + 1)">
+                type="button"
+                class="btn-heart-overlay"
+                (click)="toggleWishlist(product, $event)"
+                [title]="isWishlisted(product.product_id) ? 'Bỏ lưu' : 'Lưu tin'"
+                aria-label="Lưu tin">
+                <i class="bi" [ngClass]="isWishlisted(product.product_id) ? 'bi-heart-fill text-danger' : 'bi-heart'"></i>
               </button>
-            }
+
+              <!-- Bottom overlay: time ago + photo count -->
+              <div class="feed-img-footer">
+                <span>{{ getRelativeTime(product.created_at) }}</span>
+                <span *ngIf="getImageCount(product) > 0">
+                  {{ getImageCount(product) }} <i class="bi bi-images ms-1"></i>
+                </span>
+              </div>
+            </div>
+
+            <div class="card-body p-3 d-flex flex-column">
+              <h6 class="feed-card-title mb-1" [title]="product.title">{{ product.title }}</h6>
+              <div class="feed-price mb-2">
+                {{ product.price | currency:'VND':'symbol':'1.0-0' }}
+              </div>
+
+              <div class="mt-auto d-flex flex-wrap justify-content-between align-items-center gap-1 smaller text-muted">
+                <span class="text-truncate">
+                  <i class="bi bi-geo-alt-fill text-warning me-1"></i>{{ product.pickup_province || 'Toàn quốc' }}
+                </span>
+                <span
+                  class="delivery-tag"
+                  [ngClass]="product.transfer_method === 2 ? 'tag-direct' : 'tag-delivery'">
+                  {{ product.transfer_method === 2 ? 'Gặp trực tiếp' : 'Giao tận nơi' }}
+                </span>
+              </div>
+            </div>
+          </a>
+        </div>
+      </div>
+
+      <!-- Empty fallback -->
+      <div *ngIf="!loadingProducts() && latestProducts().length === 0" class="text-center py-5 bg-white rounded-4 border">
+        <i class="bi bi-inbox fs-1 text-muted"></i>
+        <p class="text-muted mt-2 mb-3">Chưa có tin đăng nào phù hợp trong mục này.</p>
+        <button type="button" class="btn btn-warning fw-bold rounded-pill px-4" (click)="selectTab('all')">
+          Xem tất cả tin đăng
+        </button>
+      </div>
+
+      <!-- Bottom CTA -->
+      <div class="text-center mt-4">
+        <a routerLink="/shop" class="btn btn-outline-dark rounded-pill px-4 fw-semibold me-2">
+          Khám phá thêm sản phẩm
+        </a>
+        <button type="button" class="btn btn-warning text-dark rounded-pill px-4 fw-bold" (click)="goToPostListing()">
+          <i class="bi bi-plus-circle-fill me-1"></i>Đăng bán đồ cũ miễn phí
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== COMPACT TRUST STRIP ===== -->
+  <section class="trust-strip py-4">
+    <div class="container-xl px-3">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="trust-card">
+            <div class="trust-icon bg-warning-subtle text-warning-emphasis">
+              <i class="bi bi-patch-check-fill"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-dark">Tin đăng có kiểm duyệt</div>
+              <div class="small text-muted">Mọi sản phẩm đều được duyệt rõ thông tin và tình trạng trước khi hiển thị.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="trust-card">
+            <div class="trust-icon bg-success-subtle text-success">
+              <i class="bi bi-shield-lock-fill"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-dark">Giữ tiền đến khi nhận hàng</div>
+              <div class="small text-muted">Thanh toán chuyển khoản được sàn giữ hộ, chỉ trả cho người bán khi bạn nhận đúng hàng.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="trust-card">
+            <div class="trust-icon bg-primary-subtle text-primary">
+              <i class="bi bi-truck"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-dark">Linh hoạt giao nhận</div>
+              <div class="small text-muted">Chọn giao tận nơi toàn quốc hoặc hẹn gặp trực tiếp kiểm tra đồ gần nhà.</div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Support Agent - Right Column (narrower to let carousel breathe) -->
-      <div class="col-lg-4">
-        <div class="agent-container">
-          <!-- Status Indicator -->
-          <div class="online-indicator" [class.online]="isAgentOnline()">
-            <span class="status-dot"></span>
-            <span class="status-text">{{ isAgentOnline() ? 'Đang hoạt động' : 'Offline' }}</span>
-          </div>
-
-          <!-- Agent Avatar -->
-          <div class="agent-avatar-wrapper">
-            <img 
-              src="/assets/images/header-img.png" 
-              alt="Hỗ trợ khách hàng" 
-              class="agent-avatar">
-            <div class="avatar-glow"></div>
-          </div>
-
-          <!-- Chat Message -->
-          <div class="message-bubble">
-            @if (isLoggedIn()) {
-              <p>Xin chào <strong>{{ currentUser()?.full_name || currentUser()?.username }}</strong>, hãy khám phá các sản phẩm đồ cũ vừa lên sàn hôm nay. Bạn muốn tìm gì?</p>
-            } @else {
-              <p>Chào mừng bạn đến với <strong>Oldshop</strong>! Đăng nhập để nhận ưu đãi riêng cho bạn và khám phá hàng ngàn sản phẩm chất lượng.</p>
-            }
-            <div class="message-actions">
-              <button routerLink="/shop" class="action-btn">Cửa hàng</button>
-              <button routerLink="/contact" class="action-btn">Hỗ trợ</button>
-            </div>
-          </div>
-
-          <!-- Agent Info -->
-          <div class="agent-info">
-            <h3 class="agent-name">Hỗ trợ Khách hàng</h3>
-            <p class="agent-role">Trợ lý mua sắm thông minh 24/7</p>
-          </div>
-
-          <!-- CTA Section -->
-          <div class="cta-actions">
-            @if (isLoggedIn()) {
-              <button class="btn btn-primary btn-cart" routerLink="/customer/cart">
-                <i class="fas fa-shopping-cart me-2"></i>Giỏ hàng
-              </button>
-              <button class="btn btn-secondary btn-shop" routerLink="/shop">
-                <i class="fas fa-shopping-bag me-2"></i>Mua sắm
-              </button>
-            } @else {
-              <button type="button" class="btn btn-primary btn-login" data-bs-toggle="modal" data-bs-target="#loginModal">
-                <i class="fas fa-sign-in-alt me-2"></i>Đăng nhập
-              </button>
-              <button type="button" class="btn btn-secondary btn-register" data-bs-toggle="modal" data-bs-target="#registerModal">
-                <i class="fas fa-user-plus me-2"></i>Đăng ký
-              </button>
-            }
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ===== LATEST PRODUCTS SECTION ===== -->
-<section class="py-5 bg-light" *ngIf="latestProducts().length > 0">
-  <div class="container">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-      <div>
-        <h2 class="fw-bold mb-1">Sản phẩm mới lên sàn</h2>
-        <p class="text-muted mb-0">Các tin đăng đồ cũ vừa được kiểm duyệt và sẵn sàng giao dịch</p>
-      </div>
-      <a routerLink="/shop" class="btn btn-outline-primary rounded-pill px-4 fw-semibold">
-        Xem tất cả <i class="bi bi-arrow-right ms-1"></i>
-      </a>
-    </div>
-
-    <div class="row g-4">
-      <div class="col-xl-3 col-lg-4 col-md-6" *ngFor="let product of latestProducts()">
-        <a [routerLink]="['/shop/product', product.product_id]" class="card h-100 border-0 shadow-sm text-decoration-none text-dark rounded-4 overflow-hidden">
-          <div class="position-relative" style="height: 200px; background: #f8f9fa;">
-            <img [src]="getProductImage(product)" [alt]="product.title" class="w-100 h-100" style="object-fit: cover;">
-            <span *ngIf="product.condition_rating" class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-2">
-              Mới {{ product.condition_rating }}/10
-            </span>
-          </div>
-          <div class="card-body d-flex flex-column">
-            <h6 class="fw-bold text-truncate mb-1" [title]="product.title">{{ product.title }}</h6>
-            <div class="small text-muted mb-2 d-flex justify-content-between">
-              <span><i class="bi bi-geo-alt-fill me-1"></i>{{ product.pickup_province || 'Toàn quốc' }}</span>
-              <span>{{ product.transfer_method === 2 ? 'Gặp mặt O2O' : 'Giao hàng' }}</span>
-            </div>
-            <div class="mt-auto d-flex justify-content-between align-items-center">
-              <span class="fw-bold text-primary fs-5">{{ product.price | currency:'VND':'symbol':'1.0-0' }}</span>
-              <span class="small text-muted">Còn {{ product.quantity }}</span>
-            </div>
-          </div>
+      <div class="text-center mt-3">
+        <a routerLink="/policies" class="small text-muted text-decoration-none fw-semibold">
+          <i class="bi bi-info-circle me-1"></i>Tìm hiểu chính sách bảo vệ người mua & quy định đăng tin
         </a>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- ===== WHY CHOOSE US SECTION ===== -->
-<section class="features-section" id="features">
-  <div class="container">
-    <div class="section-header">
-      <h2 class="section-title">Tại sao chọn Oldshop?</h2>
-      <p class="section-subtitle">Nền tảng thương mại điện tử tin cậy nhất cho hàng đã qua sử dụng</p>
-    </div>
-
-    <div class="row g-5">
-      <!-- Feature 1: Quality Guarantee -->
-      <div class="col-lg-4 col-md-6">
-        <div class="feature-card">
-          <div class="feature-icon">
-            <i class="fas fa-certificate"></i>
-          </div>
-          <h3 class="feature-title">Chất lượng Đảm bảo</h3>
-          <p class="feature-text">
-            Mỗi sản phẩm được kiểm tra kỹ lưỡng trước khi đưa lên sàn. 
-            Hoàn tiền 100% nếu không như mô tả.
-          </p>
-        </div>
-      </div>
-
-      <!-- Feature 2: Safe Payment -->
-      <div class="col-lg-4 col-md-6">
-        <div class="feature-card">
-          <div class="feature-icon">
-            <i class="fas fa-lock"></i>
-          </div>
-          <h3 class="feature-title">Thanh toán An toàn</h3>
-          <p class="feature-text">
-            Hỗ trợ nhiều phương thức thanh toán. Tiền được giữ an toàn 
-            cho đến khi bạn nhận hàng.
-          </p>
-        </div>
-      </div>
-
-      <!-- Feature 3: Fast Shipping -->
-      <div class="col-lg-4 col-md-6">
-        <div class="feature-card">
-          <div class="feature-icon">
-            <i class="fas fa-truck"></i>
-          </div>
-          <h3 class="feature-title">Giao hàng Toàn quốc</h3>
-          <p class="feature-text">
-            Giao hàng nhanh chóng trên khắp nước. Phí ship hợp lý, 
-            có bảo hiểm đơn hàng.
-          </p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-
+  </section>
+</div>

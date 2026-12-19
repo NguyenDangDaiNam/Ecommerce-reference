@@ -1,323 +1,338 @@
-<div class="container-fluid py-5 bg-light">
-  <div class="container">
-    <!-- Header -->
-    <div class="row mb-4 align-items-center">
-      <div class="col-12 text-center">
-        <div class="header-badge">
-          <i class="bi bi-shop-window"></i>
+<div class="shop-page py-4">
+  <div class="container-xl px-3">
+
+    <!-- Compact Top Title + Horizontal Category Pills -->
+    <div class="category-bar bg-white rounded-4 shadow-sm border p-3 mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <h1 class="h5 fw-bold mb-0 text-dark">{{ selectedCategoryName }}</h1>
+          <span class="badge bg-light text-muted border rounded-pill">{{ totalFiltered }} tin đăng</span>
         </div>
-        <h1 class="display-4 mb-1">Chợ đồ cũ</h1>
-        <p class="lead text-muted">Khám phá những sản phẩm đã kiểm duyệt từ cộng đồng người bán OldShop</p>
+        <button *ngIf="hasActiveFilters" type="button" class="btn btn-sm btn-link text-danger text-decoration-none p-0 fw-semibold" (click)="resetFilters()">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Xóa tất cả bộ lọc
+        </button>
+      </div>
+
+      <div class="category-pills-scroll">
+        <button
+          type="button"
+          class="cat-pill"
+          [class.active]="selectedCategoryId === null"
+          (click)="onCategoryChange(null)">
+          Tất cả <span class="cat-pill-count">{{ allProductsCount }}</span>
+        </button>
+        <button
+          *ngFor="let category of categories"
+          type="button"
+          class="cat-pill"
+          [class.active]="selectedCategoryId === category.category_id"
+          (click)="onCategoryChange(category.category_id)">
+          {{ category.name }}
+          <span class="cat-pill-count">{{ categoryCounts[category.category_id] || 0 }}</span>
+        </button>
       </div>
     </div>
 
-    <div class="row">
-      <!-- Sidebar -->
-      <aside class="col-lg-3 mb-4">
-        <div class="card sidebar-card">
-          <div class="card-header">
-            <h5 class="mb-0">Danh mục sản phẩm</h5>
+    <!-- Search Bar + Province + Collapsible Advanced Search Toggle -->
+    <div class="bg-white rounded-4 shadow-sm border p-3 mb-3">
+      <div class="row g-2 align-items-center">
+        <!-- Main Search with Autocomplete -->
+        <div class="col-lg-7 position-relative">
+          <div class="input-group">
+            <span class="input-group-text bg-white border-end-0 text-muted">
+              <i class="bi bi-search"></i>
+            </span>
+            <label for="shop-searchquery" class="visually-hidden">Tìm kiếm sản phẩm</label>
+            <input
+              id="shop-searchquery"
+              type="text"
+              class="form-control border-start-0"
+              placeholder="Tìm không dấu (VD: ao khoac, dien thoai, laptop...)"
+              autocomplete="off"
+              [(ngModel)]="searchQuery"
+              (ngModelChange)="onSearchInputChange($event)"
+              (focus)="showAutocomplete = autocompleteSuggestions.length > 0"
+              (blur)="hideAutocompleteSoon()"
+              (keyup.enter)="onSearch()" />
+            <button class="btn btn-warning text-dark fw-bold px-4" type="button" (click)="onSearch()">
+              Tìm kiếm
+            </button>
           </div>
-          <div class="category-scroll-container">
-            <ul class="list-group list-group-flush">
-              <li class="list-group-item d-flex justify-content-between align-items-center"
-                  [class.active]="selectedCategoryId === null"
-                  (click)="onCategoryChange()" tabindex="0" role="button" (keydown)="$event.key === 'Enter' && onCategoryChange()" style="cursor: pointer;">
-                Tất cả
-                <span class="badge bg-secondary rounded-pill">{{ allProductsCount }}</span>
-              </li>
-              <li *ngFor="let category of categories"
-                  class="list-group-item d-flex justify-content-between align-items-center"
-                  [class.active]="selectedCategoryId === category.category_id"
-                  (click)="onCategoryChange(category.category_id)" tabindex="0" role="button" (keydown)="$event.key === 'Enter' && onCategoryChange(category.category_id)" style="cursor: pointer;">
-                {{ category.name }}
-                <span class="badge bg-secondary rounded-pill">
-                  {{ categoryCounts[category.category_id] || 0 }}
-                </span>
-              </li>
-            </ul>
-          </div>
-        </div>
 
-        <!-- Bộ lọc đặc thù đồ cũ -->
-        <div class="card sidebar-card mt-4">
-          <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Bộ lọc đồ cũ</h5>
-            <button *ngIf="hasActiveFilters" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" (click)="resetFilters()">Xóa lọc</button>
-          </div>
-          <div class="card-body">
-            <!-- Khoảng giá -->
-            <div class="mb-3">
-              <label class="form-label fw-semibold small">Khoảng giá (VND)</label>
-              <div class="d-flex gap-2">
-                <input id="shop-pricemin" type="number" class="form-control form-control-sm" placeholder="Từ" [(ngModel)]="priceMin" />
-                <input id="shop-pricemax" type="number" class="form-control form-control-sm" placeholder="Đến" [(ngModel)]="priceMax" />
+          <!-- Autocomplete Dropdown -->
+          <div *ngIf="showAutocomplete && autocompleteSuggestions.length > 0"
+               class="position-absolute start-0 end-0 bg-white border rounded-3 shadow-lg mt-1 overflow-hidden"
+               style="z-index: 1020; max-height: 340px; overflow-y: auto;">
+            <button *ngFor="let s of autocompleteSuggestions"
+                    type="button"
+                    class="w-100 btn btn-light bg-white border-0 border-bottom rounded-0 text-start px-3 py-2 d-flex align-items-center gap-3"
+                    (mousedown)="selectSuggestion(s)">
+              <img [src]="getSuggestionThumb(s.thumbnail_url)" [alt]="s.title" class="rounded border" style="width: 42px; height: 42px; object-fit: cover;">
+              <div class="flex-grow-1 overflow-hidden">
+                <div class="fw-semibold text-dark text-truncate small">{{ s.title }}</div>
+                <div class="smaller text-muted">{{ s.category_name || 'Đồ cũ' }}</div>
               </div>
-            </div>
+              <div class="fw-bold text-danger small text-nowrap">{{ formatPrice(s.price) }}</div>
+            </button>
+          </div>
+        </div>
 
-            <!-- Độ mới -->
-            <div class="mb-3">
-              <label for="shop-condition" class="form-label fw-semibold small">Độ mới</label>
-              <select id="shop-condition" class="form-select form-select-sm" [(ngModel)]="minCondition" (change)="onFilterChange()">
-                <option [ngValue]="null">Tất cả độ mới</option>
-                <option [ngValue]="9">Như mới (9 – 10/10)</option>
-                <option [ngValue]="7">Còn tốt (từ 7/10)</option>
-                <option [ngValue]="5">Trung bình (từ 5/10)</option>
-              </select>
-            </div>
+        <!-- Quick Province Selector -->
+        <div class="col-lg-2 col-sm-6">
+          <div class="input-group">
+            <span class="input-group-text bg-white border-end-0 text-warning"><i class="bi bi-geo-alt-fill"></i></span>
+            <select id="shop-province" class="form-select border-start-0" [(ngModel)]="selectedProvince" (change)="onFilterChange()" aria-label="Khu vực">
+              <option value="">Toàn quốc</option>
+              <option *ngFor="let p of provinces" [value]="p">{{ p }}</option>
+            </select>
+          </div>
+        </div>
 
-            <!-- Khu vực người bán -->
-            <div class="mb-3">
-              <label for="shop-province" class="form-label fw-semibold small">Khu vực người bán</label>
-              <select id="shop-province" class="form-select form-select-sm" [(ngModel)]="selectedProvince" (change)="onFilterChange()">
-                <option value="">Toàn quốc</option>
-                <option *ngFor="let p of provinces" [value]="p">{{ p }}</option>
-              </select>
-            </div>
+        <!-- Advanced Search Toggle Button -->
+        <div class="col-lg-3 col-sm-6">
+          <button
+            type="button"
+            class="btn w-100 d-flex align-items-center justify-content-center gap-2 fw-semibold"
+            [ngClass]="showAdvancedFilters || activeAdvancedCount > 0 ? 'btn-dark text-white' : 'btn-outline-secondary bg-white'"
+            (click)="toggleAdvancedFilters()">
+            <i class="bi bi-sliders2"></i>
+            <span>Tìm kiếm nâng cao</span>
+            <span *ngIf="activeAdvancedCount > 0" class="badge bg-warning text-dark rounded-pill">{{ activeAdvancedCount }}</span>
+            <i class="bi small" [ngClass]="showAdvancedFilters ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+          </button>
+        </div>
+      </div>
 
-            <!-- Hình thức giao nhận -->
-            <div class="mb-3">
-              <label for="shop-transfer" class="form-label fw-semibold small">Hình thức giao nhận</label>
-              <select id="shop-transfer" class="form-select form-select-sm" [(ngModel)]="selectedTransferMethod" (change)="onFilterChange()">
-                <option [ngValue]="null">Tất cả</option>
-                <option [ngValue]="1">Giao hàng tận nơi</option>
-                <option [ngValue]="2">Gặp mặt trực tiếp (O2O)</option>
-              </select>
+      <!-- Expandable Advanced Filters Drawer -->
+      <div *ngIf="showAdvancedFilters" class="advanced-filter-panel mt-3 pt-3 border-top">
+        <div class="row g-3">
+          <!-- Khoảng giá -->
+          <div class="col-lg-4 col-md-6">
+            <label class="form-label fw-semibold small mb-1">Khoảng giá (VNĐ)</label>
+            <div class="d-flex gap-2 mb-2">
+              <input id="shop-pricemin" type="number" class="form-control form-control-sm" placeholder="Từ" [(ngModel)]="priceMin" />
+              <input id="shop-pricemax" type="number" class="form-control form-control-sm" placeholder="Đến" [(ngModel)]="priceMax" />
             </div>
-
-            <!-- Đánh giá tối thiểu -->
-            <div class="mb-3">
-              <label for="shop-rating" class="form-label fw-semibold small">Đánh giá sản phẩm</label>
-              <select id="shop-rating" class="form-select form-select-sm" [(ngModel)]="minRating" (change)="onFilterChange()">
-                <option [ngValue]="null">Tất cả số sao</option>
-                <option [ngValue]="4">Từ 4 sao trở lên</option>
-                <option [ngValue]="3">Từ 3 sao trở lên</option>
-              </select>
+            <div class="d-flex flex-wrap gap-1">
+              <button type="button" class="btn btn-xs btn-outline-secondary rounded-pill" (click)="applyPricePreset(null, 500000)">Dưới 500k</button>
+              <button type="button" class="btn btn-xs btn-outline-secondary rounded-pill" (click)="applyPricePreset(500000, 2000000)">500k – 2tr</button>
+              <button type="button" class="btn btn-xs btn-outline-secondary rounded-pill" (click)="applyPricePreset(2000000, null)">Trên 2tr</button>
             </div>
+          </div>
 
-            <!-- Còn bảo hành -->
-            <div class="form-check mb-3">
+          <!-- Độ mới -->
+          <div class="col-lg-2 col-md-6">
+            <label for="shop-condition" class="form-label fw-semibold small mb-1">Độ mới</label>
+            <select id="shop-condition" class="form-select form-select-sm" [(ngModel)]="minCondition" (change)="onFilterChange()">
+              <option [ngValue]="null">Tất cả độ mới</option>
+              <option [ngValue]="9">Như mới (9 – 10/10)</option>
+              <option [ngValue]="7">Còn tốt (từ 7/10)</option>
+              <option [ngValue]="5">Trung bình (từ 5/10)</option>
+            </select>
+          </div>
+
+          <!-- Hình thức nhận hàng -->
+          <div class="col-lg-2 col-md-6">
+            <label for="shop-transfer" class="form-label fw-semibold small mb-1">Hình thức nhận hàng</label>
+            <select id="shop-transfer" class="form-select form-select-sm" [(ngModel)]="selectedTransferMethod" (change)="onFilterChange()">
+              <option [ngValue]="null">Tất cả</option>
+              <option [ngValue]="1">Giao tận nơi</option>
+              <option [ngValue]="2">Gặp trực tiếp</option>
+            </select>
+          </div>
+
+          <!-- Đánh giá tối thiểu -->
+          <div class="col-lg-2 col-md-6">
+            <label for="shop-rating" class="form-label fw-semibold small mb-1">Đánh giá</label>
+            <select id="shop-rating" class="form-select form-select-sm" [(ngModel)]="minRating" (change)="onFilterChange()">
+              <option [ngValue]="null">Tất cả số sao</option>
+              <option [ngValue]="4">Từ 4 sao trở lên</option>
+              <option [ngValue]="3">Từ 3 sao trở lên</option>
+            </select>
+          </div>
+
+          <!-- Bảo hành & Nút áp dụng -->
+          <div class="col-lg-2 col-md-12 d-flex flex-column justify-content-between">
+            <div class="form-check mt-lg-4 mb-2">
               <input id="shop-warranty" class="form-check-input" type="checkbox" [(ngModel)]="hasWarranty" (change)="onFilterChange()" />
-              <label for="shop-warranty" class="form-check-label small fw-semibold">Chỉ xem sản phẩm còn bảo hành</label>
+              <label for="shop-warranty" class="form-check-label small fw-semibold">Còn bảo hành</label>
             </div>
-
-            <button class="btn btn-warning w-100 fw-bold" (click)="onFilterChange()">Áp dụng bộ lọc</button>
-          </div>
-        </div>
-      </aside>
-
-      <!-- Main content -->
-      <main class="col-lg-9">
-        <!-- Search bar with Autocomplete -->
-        <div class="row mb-3">
-          <div class="col-12 position-relative">
-            <div class="input-group input-group-lg shadow-sm">
-              <span class="input-group-text bg-white border-end-0">
-                <i class="bi bi-search"></i>
-              </span>
-              <label for="shop-searchquery" class="visually-hidden">Tìm kiếm sản phẩm...</label>
-              <input id="shop-searchquery" type="text" class="form-control border-start-0"
-                     placeholder="Tìm không dấu (VD: ao khoac, dien thoai, laptop...)"
-                     autocomplete="off"
-                     [(ngModel)]="searchQuery"
-                     (ngModelChange)="onSearchInputChange($event)"
-                     (focus)="showAutocomplete = autocompleteSuggestions.length > 0"
-                     (blur)="hideAutocompleteSoon()"
-                     (keyup.enter)="onSearch()" />
-              <button class="btn btn-primary" type="button" (click)="onSearch()">
-                Tìm kiếm
-              </button>
-            </div>
-
-            <!-- Autocomplete Dropdown -->
-            <div *ngIf="showAutocomplete && autocompleteSuggestions.length > 0"
-                 class="position-absolute start-0 end-0 bg-white border rounded-3 shadow-lg mt-1 overflow-hidden"
-                 style="z-index: 1020; max-height: 360px; overflow-y: auto;">
-              <button *ngFor="let s of autocompleteSuggestions"
-                      type="button"
-                      class="w-100 btn btn-light bg-white border-0 border-bottom rounded-0 text-start px-3 py-2 d-flex align-items-center gap-3"
-                      (mousedown)="selectSuggestion(s)">
-                <img [src]="getSuggestionThumb(s.thumbnail_url)" [alt]="s.title" class="rounded border" style="width: 44px; height: 44px; object-fit: cover;">
-                <div class="flex-grow-1 overflow-hidden">
-                  <div class="fw-semibold text-dark text-truncate">{{ s.title }}</div>
-                  <div class="small text-muted">{{ s.category_name || 'Đồ cũ' }}</div>
-                </div>
-                <div class="fw-bold text-success text-nowrap">{{ formatPrice(s.price) }}</div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-warning text-dark fw-bold flex-grow-1" (click)="onFilterChange()">Áp dụng</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="resetFilters()" title="Xóa bộ lọc">
+                <i class="bi bi-x-lg"></i>
               </button>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- Quick Filter Chips -->
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-          <span class="small text-muted fw-semibold"><i class="bi bi-stars me-1 text-warning"></i>Gợi ý nhanh:</span>
+      <!-- Quick Suggestions + Sort Row -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top">
+        <div class="d-flex flex-wrap align-items-center gap-1">
+          <span class="smaller text-muted fw-semibold me-1"><i class="bi bi-stars text-warning me-1"></i>Gợi ý:</span>
           <button *ngFor="let chip of quickChips"
                   type="button"
-                  class="btn btn-sm rounded-pill"
-                  [ngClass]="searchQuery.trim().toLowerCase() === chip.toLowerCase() ? 'btn-warning text-dark fw-bold' : 'btn-outline-secondary bg-white'"
+                  class="btn btn-xs rounded-pill"
+                  [ngClass]="searchQuery.trim().toLowerCase() === chip.toLowerCase() ? 'btn-warning text-dark fw-bold' : 'btn-light border text-dark'"
                   (click)="applyQuickChip(chip)">
             {{ chip }}
           </button>
         </div>
 
-        <!-- Sort Bar -->
-        <div class="bg-white rounded-3 shadow-sm border px-3 py-2 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <div class="small text-muted">
-            Tìm thấy <strong class="text-dark">{{ totalFiltered }}</strong> sản phẩm
-          </div>
-          <div class="d-flex align-items-center gap-2">
-            <label for="shop-sort" class="small text-muted text-nowrap mb-0">Sắp xếp:</label>
-            <select id="shop-sort" class="form-select form-select-sm" style="width: auto;" [(ngModel)]="sortBy" (change)="onFilterChange()">
-              <option *ngFor="let opt of sortOptions" [value]="opt.value">{{ opt.label }}</option>
-            </select>
-          </div>
+        <div class="d-flex align-items-center gap-2">
+          <label for="shop-sort" class="smaller text-muted text-nowrap mb-0">Sắp xếp:</label>
+          <select id="shop-sort" class="form-select form-select-sm" style="width: auto;" [(ngModel)]="sortBy" (change)="onFilterChange()">
+            <option *ngFor="let opt of sortOptions" [value]="opt.value">{{ opt.label }}</option>
+          </select>
         </div>
+      </div>
+    </div>
 
-        <!-- Loading -->
-        <div *ngIf="loading" class="text-center py-5">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Loading...</span>
-          </div>
-          <p class="mt-2">Đang tải sản phẩm...</p>
-        </div>
+    <!-- Loading -->
+    <div *ngIf="loading" class="text-center py-5">
+      <div class="spinner-border text-warning" role="status">
+        <span class="visually-hidden">Đang tải...</span>
+      </div>
+      <p class="mt-2 text-muted small">Đang tải sản phẩm...</p>
+    </div>
 
-        <!-- Products Grid -->
-        <div *ngIf="!loading" class="row g-4">
-          <div *ngFor="let product of products" class="col-xl-4 col-md-6">
-            <div class="card h-100 shadow-sm hover-card">
-              <div class="card-img-container">
-                <img [src]="getPrimaryImage(product)"
-                     [alt]="product.title"
-                     class="card-img-top product-image"
-                     onerror="this.onerror=null;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 width%3D%22350%22 height%3D%22250%22 viewBox%3D%220 0 350 250%22%3E%3Crect width%3D%22350%22 height%3D%22250%22 fill%3D%22%23e9ecef%22%2F%3E%3Ctext x%3D%22175%22 y%3D%22115%22 font-family%3D%22Arial%2Csans-serif%22 font-size%3D%2216%22 fill%3D%22%236c757d%22 text-anchor%3D%22middle%22%3E%F0%9F%96%BC%3C%2Ftext%3E%3Ctext x%3D%22175%22 y%3D%22140%22 font-family%3D%22Arial%2Csans-serif%22 font-size%3D%2213%22 fill%3D%22%236c757d%22 text-anchor%3D%22middle%22%3EKh%C3%B4ng c%C3%B3 h%C3%ACnh%3C%2Ftext%3E%3C%2Fsvg%3E'" />
-                <span *ngIf="isOwnProduct(product)" class="badge bg-warning text-dark position-absolute top-0 start-0 m-2 shadow-sm" style="z-index: 2;">
-                  <i class="bi bi-person-check-fill me-1"></i>Tin của bạn
-                </span>
-                <span *ngIf="product.condition_rating" class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-2" style="z-index: 2;">
-                  Mới {{ product.condition_rating }}/10
-                </span>
-                <button
-                  type="button"
-                  class="btn btn-light btn-sm rounded-circle shadow-sm position-absolute bottom-0 end-0 m-2"
-                  style="z-index: 3; width: 34px; height: 34px;"
-                  (click)="toggleWishlist(product, $event)"
-                  [title]="isWishlisted(product.product_id) ? 'Bỏ yêu thích' : 'Lưu yêu thích'"
-                  aria-label="Yêu thích">
-                  <i class="bi" [ngClass]="isWishlisted(product.product_id) ? 'bi-heart-fill text-danger' : 'bi-heart text-dark'"></i>
-                </button>
-                <div class="card-img-overlay d-flex align-items-center justify-content-center opacity-0 hover-overlay">
-                  <button class="btn btn-outline-light btn-lg" [routerLink]="['/shop/product', $any(product).slug || product.product_id]">
-                    <i class="bi bi-eye"></i> Chi tiết
-                  </button>
-                </div>
-              </div>
-              <div class="card-body d-flex flex-column">
-                <h5 class="card-title text-truncate" [title]="product.title">{{ product.title }}</h5>
-                <div class="d-flex flex-wrap gap-1 mb-2">
-                  <span *ngIf="product.pickup_province" class="badge bg-light text-secondary border">
-                    <i class="bi bi-geo-alt-fill me-1"></i>{{ product.pickup_province }}
-                  </span>
-                  <span class="badge border" [ngClass]="product.transfer_method === 2 ? 'bg-info-subtle text-info-emphasis' : 'bg-light text-muted'">
-                    {{ product.transfer_method === 2 ? 'Gặp mặt O2O' : 'Giao hàng' }}
-                  </span>
-                </div>
-                <p class="card-text text-muted grow small"
-                   style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                  {{ product.description || 'Không có mô tả' }}
-                </p>
-                <div class="d-flex justify-content-between align-items-center mt-2">
-                  <span class="h5 text-success mb-0 fw-bold">{{ formatPrice(product.price) }}</span>
-                  <small class="text-muted">Còn: {{ product.quantity }}</small>
-                </div>
-              </div>
-              <div class="card-footer bg-transparent border-0">
-                <a *ngIf="isOwnProduct(product)" routerLink="/seller/product-manage" class="btn btn-outline-warning text-dark fw-semibold w-100">
-                  <i class="bi bi-pencil-square me-1"></i> Quản lý tin đăng
-                </a>
-                <div *ngIf="!isOwnProduct(product)" class="d-flex gap-2">
-                  <button class="btn btn-warning text-dark fw-bold flex-grow-1"
-                          [disabled]="product.quantity === 0"
-                          (click)="buyNow(product)">
-                    <i class="bi bi-lightning-charge-fill me-1"></i>
-                    {{ product.quantity > 0 ? 'Mua ngay' : 'Hết hàng' }}
-                  </button>
-                  <button class="btn btn-outline-success px-3"
-                          [disabled]="product.quantity === 0"
-                          (click)="addToCart(product)"
-                          title="Thêm vào giỏ hàng"
-                          aria-label="Thêm vào giỏ hàng">
-                    <i class="bi bi-cart-plus-fill fs-5"></i>
-                  </button>
-                </div>
-              </div>
+    <!-- Full-Width 4-Column Product Grid -->
+    <div *ngIf="!loading && products.length > 0" class="row g-3">
+      <div *ngFor="let product of products" class="col-xl-3 col-lg-4 col-md-6">
+        <div class="card h-100 shadow-sm hover-card">
+          <div class="card-img-container" [routerLink]="['/shop/product', $any(product).slug || product.product_id]" style="cursor: pointer;">
+            <img [src]="getPrimaryImage(product)"
+                 [alt]="product.title"
+                 class="card-img-top product-image"
+                 onerror="this.onerror=null;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 width%3D%22350%22 height%3D%22250%22 viewBox%3D%220 0 350 250%22%3E%3Crect width%3D%22350%22 height%3D%22250%22 fill%3D%22%23e9ecef%22%2F%3E%3Ctext x%3D%22175%22 y%3D%22115%22 font-family%3D%22Arial%2Csans-serif%22 font-size%3D%2216%22 fill%3D%22%236c757d%22 text-anchor%3D%22middle%22%3E%F0%9F%96%BC%3C%2Ftext%3E%3Ctext x%3D%22175%22 y%3D%22140%22 font-family%3D%22Arial%2Csans-serif%22 font-size%3D%2213%22 fill%3D%22%236c757d%22 text-anchor%3D%22middle%22%3EKh%C3%B4ng c%C3%B3 h%C3%ACnh%3C%2Ftext%3E%3C%2Fsvg%3E'" />
+
+            <span *ngIf="isOwnProduct(product)" class="badge bg-warning text-dark position-absolute top-0 start-0 m-2 shadow-sm" style="z-index: 2;">
+              <i class="bi bi-person-check-fill me-1"></i>Tin của bạn
+            </span>
+            <span *ngIf="!isOwnProduct(product) && product.condition_rating" class="badge bg-dark bg-opacity-75 position-absolute top-0 start-0 m-2" style="z-index: 2;">
+              Mới {{ product.condition_rating }}/10
+            </span>
+
+            <button
+              type="button"
+              class="btn btn-light btn-sm rounded-circle shadow-sm position-absolute top-0 end-0 m-2"
+              style="z-index: 3; width: 32px; height: 32px; padding: 0;"
+              (click)="toggleWishlist(product, $event)"
+              [title]="isWishlisted(product.product_id) ? 'Bỏ lưu' : 'Lưu tin'"
+              aria-label="Lưu tin">
+              <i class="bi" [ngClass]="isWishlisted(product.product_id) ? 'bi-heart-fill text-danger' : 'bi-heart text-dark'"></i>
+            </button>
+
+            <div class="img-bottom-bar">
+              <span>{{ getRelativeTime(product.created_at) }}</span>
+              <span *ngIf="getImageCount(product) > 0">{{ getImageCount(product) }} <i class="bi bi-images ms-1"></i></span>
             </div>
           </div>
-        </div>
 
-        <!-- No Products + Zero-Result Recovery -->
-        <div *ngIf="!loading && products.length === 0" class="p-4 p-md-5 bg-white rounded-4 border shadow-sm">
-          <div class="text-center mb-4">
-            <i class="bi bi-search display-3 text-muted"></i>
-            <h4 class="mt-3 fw-bold">Không tìm thấy sản phẩm phù hợp<span *ngIf="searchQuery.trim()"> cho "{{ searchQuery }}"</span></h4>
-            <p class="text-muted mb-3">Thử kiểm tra lại chính tả, bỏ bớt bộ lọc hoặc chọn một từ khóa phổ biến bên dưới.</p>
-            <button *ngIf="hasActiveFilters" class="btn btn-outline-primary rounded-pill px-4" (click)="resetFilters()">
-              Xóa tất cả bộ lọc
-            </button>
+          <div class="card-body p-3 d-flex flex-column">
+            <a [routerLink]="['/shop/product', $any(product).slug || product.product_id]" class="text-decoration-none text-dark">
+              <h6 class="card-title mb-1" [title]="product.title">{{ product.title }}</h6>
+            </a>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="price-text">{{ formatPrice(product.price) }}</span>
+              <small class="text-muted">Còn {{ product.quantity }}</small>
+            </div>
+            <div class="d-flex flex-wrap gap-1 mt-auto">
+              <span *ngIf="product.pickup_province" class="badge bg-light text-secondary border fw-normal">
+                <i class="bi bi-geo-alt-fill text-warning me-1"></i>{{ product.pickup_province }}
+              </span>
+              <span class="badge border fw-normal" [ngClass]="product.transfer_method === 2 ? 'bg-info-subtle text-info-emphasis' : 'bg-light text-muted'">
+                {{ product.transfer_method === 2 ? 'Gặp trực tiếp' : 'Giao tận nơi' }}
+              </span>
+            </div>
           </div>
 
-          <div *ngIf="zeroResultRecovery?.popular_queries?.length" class="mb-4 text-center">
-            <div class="small fw-bold text-muted text-uppercase mb-2">Từ khóa phổ biến gợi ý</div>
-            <div class="d-flex flex-wrap justify-content-center gap-2">
-              <button *ngFor="let kw of zeroResultRecovery!.popular_queries"
-                      type="button"
-                      class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3"
-                      (click)="applySuggestedKeyword(kw)">
-                <i class="bi bi-fire text-danger me-1"></i>{{ kw }}
+          <div class="card-footer bg-transparent border-0 pt-0 px-3 pb-3">
+            <a *ngIf="isOwnProduct(product)" routerLink="/seller/product-manage" class="btn btn-sm btn-outline-warning text-dark fw-semibold w-100 rounded-3">
+              <i class="bi bi-pencil-square me-1"></i>Quản lý tin đăng
+            </a>
+            <div *ngIf="!isOwnProduct(product)" class="d-flex gap-2">
+              <button class="btn btn-sm btn-warning text-dark fw-bold flex-grow-1 rounded-3"
+                      [disabled]="product.quantity === 0"
+                      (click)="buyNow(product)">
+                <i class="bi bi-lightning-charge-fill me-1"></i>
+                {{ product.quantity > 0 ? 'Mua ngay' : 'Hết hàng' }}
+              </button>
+              <button class="btn btn-sm btn-outline-success px-2 rounded-3"
+                      [disabled]="product.quantity === 0"
+                      (click)="addToCart(product)"
+                      title="Thêm vào giỏ hàng"
+                      aria-label="Thêm vào giỏ hàng">
+                <i class="bi bi-cart-plus-fill"></i>
               </button>
             </div>
           </div>
-
-          <div *ngIf="zeroResultRecovery?.suggested_products?.length">
-            <h6 class="fw-bold mb-3"><i class="bi bi-stars text-warning me-1"></i>Sản phẩm nổi bật gợi ý cho bạn</h6>
-            <div class="row g-3">
-              <div *ngFor="let sp of zeroResultRecovery!.suggested_products" class="col-md-4 col-sm-6">
-                <a [routerLink]="['/shop/product', $any(sp).slug || sp.product_id]" class="card h-100 text-decoration-none text-dark border shadow-sm">
-                  <img [src]="getPrimaryImage(sp)" [alt]="sp.title" class="card-img-top" style="height: 150px; object-fit: cover;">
-                  <div class="card-body p-3">
-                    <div class="fw-semibold text-truncate mb-1">{{ sp.title }}</div>
-                    <div class="fw-bold text-success">{{ formatPrice(sp.price) }}</div>
-                  </div>
-                </a>
-              </div>
-            </div>
-          </div>
         </div>
-
-        <!-- Pagination -->
-        <div *ngIf="!loading && products.length > 0 && totalPages > 1" class="row mt-5">
-          <div class="col-12">
-            <nav aria-label="Product pagination">
-              <ul class="pagination justify-content-center">
-                <li class="page-item" [class.disabled]="currentPage === 1">
-                  <a class="page-link" href="#" (click)="onPageChange(currentPage - 1); $event.preventDefault()">
-                    <i class="bi bi-chevron-left"></i> Trước
-                  </a>
-                </li>
-                <li *ngFor="let page of getPages()" class="page-item" [class.active]="page === currentPage">
-                  <a class="page-link" href="#" (click)="onPageChange(page); $event.preventDefault()">
-                    {{ page }}
-                  </a>
-                </li>
-                <li class="page-item" [class.disabled]="currentPage === totalPages">
-                  <a class="page-link" href="#" (click)="onPageChange(currentPage + 1); $event.preventDefault()">
-                    Sau <i class="bi bi-chevron-right"></i>
-                  </a>
-                </li>
-              </ul>
-            </nav>
-          </div>
-        </div>
-      </main>
+      </div>
     </div>
+
+    <!-- No Products + Zero-Result Recovery -->
+    <div *ngIf="!loading && products.length === 0" class="p-4 p-md-5 bg-white rounded-4 border shadow-sm">
+      <div class="text-center mb-4">
+        <i class="bi bi-search display-4 text-muted"></i>
+        <h4 class="mt-3 fw-bold">Không tìm thấy sản phẩm phù hợp<span *ngIf="searchQuery.trim()"> cho "{{ searchQuery }}"</span></h4>
+        <p class="text-muted mb-3">Thử kiểm tra lại chính tả, bỏ bớt bộ lọc hoặc chọn một từ khóa phổ biến bên dưới.</p>
+        <button *ngIf="hasActiveFilters" class="btn btn-warning text-dark fw-bold rounded-pill px-4" (click)="resetFilters()">
+          Xóa tất cả bộ lọc
+        </button>
+      </div>
+
+      <div *ngIf="zeroResultRecovery?.popular_queries?.length" class="mb-4 text-center">
+        <div class="small fw-bold text-muted text-uppercase mb-2">Từ khóa phổ biến gợi ý</div>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          <button *ngFor="let kw of zeroResultRecovery!.popular_queries"
+                  type="button"
+                  class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3"
+                  (click)="applySuggestedKeyword(kw)">
+            <i class="bi bi-fire text-danger me-1"></i>{{ kw }}
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="zeroResultRecovery?.suggested_products?.length">
+        <h6 class="fw-bold mb-3"><i class="bi bi-stars text-warning me-1"></i>Sản phẩm nổi bật gợi ý cho bạn</h6>
+        <div class="row g-3">
+          <div *ngFor="let sp of zeroResultRecovery!.suggested_products" class="col-xl-3 col-md-4 col-sm-6">
+            <a [routerLink]="['/shop/product', $any(sp).slug || sp.product_id]" class="card h-100 text-decoration-none text-dark border shadow-sm rounded-3 overflow-hidden">
+              <img [src]="getPrimaryImage(sp)" [alt]="sp.title" class="card-img-top" style="height: 150px; object-fit: cover;">
+              <div class="card-body p-3">
+                <div class="fw-semibold text-truncate mb-1 small">{{ sp.title }}</div>
+                <div class="fw-bold text-danger">{{ formatPrice(sp.price) }}</div>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    <div *ngIf="!loading && products.length > 0 && totalPages > 1" class="mt-4">
+      <nav aria-label="Phân trang sản phẩm">
+        <ul class="pagination justify-content-center">
+          <li class="page-item" [class.disabled]="currentPage === 1">
+            <a class="page-link" href="#" (click)="onPageChange(currentPage - 1); $event.preventDefault()">
+              <i class="bi bi-chevron-left"></i> Trước
+            </a>
+          </li>
+          <li *ngFor="let page of getPages()" class="page-item" [class.active]="page === currentPage">
+            <a class="page-link" href="#" (click)="onPageChange(page); $event.preventDefault()">
+              {{ page }}
+            </a>
+          </li>
+          <li class="page-item" [class.disabled]="currentPage === totalPages">
+            <a class="page-link" href="#" (click)="onPageChange(currentPage + 1); $event.preventDefault()">
+              Sau <i class="bi bi-chevron-right"></i>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+
   </div>
 </div>
