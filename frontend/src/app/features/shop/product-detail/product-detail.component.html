@@ -122,6 +122,13 @@
                   </span>
                 </div>
               </div>
+              <button
+                *ngIf="!isOwnProduct()"
+                type="button"
+                class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold ms-2 text-nowrap"
+                (click)="messageSeller()">
+                <i class="bi bi-chat-dots-fill me-1 text-warning"></i>Nhắn người bán
+              </button>
             </div>
             <div class="mt-2 pt-2 border-top small text-success d-flex align-items-center">
               <i class="bi bi-lock-fill me-2"></i>

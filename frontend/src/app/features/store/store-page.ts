@@ -1,7 +1,8 @@
 import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { PublicStoreInfo, SellerServicesService } from '../../shared/services/seller-services.service';
+import { AuthService } from '../../core/services/auth.service';
 import { Product } from '../../core/models';
 import { mediaUrl } from '../../core/utils/media-url';
 
@@ -14,7 +15,9 @@ import { mediaUrl } from '../../core/utils/media-url';
 })
 export class StorePageComponent implements OnInit {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private servicesApi = inject(SellerServicesService);
+  private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
 
   loading = true;
@@ -70,5 +73,22 @@ export class StorePageComponent implements OnInit {
   isBoostActive(product: Product): boolean {
     if (!product.boost_type || !product.boost_expires_at) return false;
     return new Date(product.boost_expires_at).getTime() > Date.now();
+  }
+
+  get isOwnStore(): boolean {
+    const uid = this.authService.currentUser()?.user_id;
+    return !!(this.store && uid && this.store.seller_id === uid);
+  }
+
+  messageStore(): void {
+    if (!this.store) return;
+    if (!this.authService.isLoggedIn()) {
+      const modal = document.getElementById('loginModal');
+      if (modal) (window as any).bootstrap?.Modal.getOrCreateInstance(modal).show();
+      return;
+    }
+    this.router.navigate(['/messages'], {
+      queryParams: { sellerId: this.store.seller_id }
+    });
   }
 }

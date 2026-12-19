@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnInit, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { AsyncPipe, CommonModule } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -6,6 +6,7 @@ import { CartService } from '../../../core/services/cart.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryService } from '../../../shared/services/category.service';
 import { ProductService } from '../../../shared/services/product.service';
+import { ChatService } from '../../../shared/services/chat.service';
 import { Category } from '../../../core/models';
 import { environment } from '../../../../environments/environment';
 
@@ -22,17 +23,20 @@ interface SubLinkItem {
   templateUrl: './header.html',
   styleUrl: './header.scss'
 })
-export class HeaderComponent implements OnInit {
+export class HeaderComponent implements OnInit, OnDestroy {
   private cartService = inject(CartService);
   private authService = inject(AuthService);
   private categoryService = inject(CategoryService);
   private productService = inject(ProductService);
+  private chatService = inject(ChatService);
   private router = inject(Router);
   private elementRef = inject(ElementRef);
 
   isLoggedIn = this.authService.isLoggedIn;
   user = this.authService.currentUser;
   cartCount$ = this.cartService.cartCount$;
+  unreadChatCount$ = this.chatService.unreadCount$;
+  private heartbeatTimer: any = null;
 
   // Category Mega-Menu
   categories: Category[] = [];
@@ -76,6 +80,24 @@ export class HeaderComponent implements OnInit {
       },
       error: () => {}
     });
+
+    this.pingChatHeartbeat();
+    this.heartbeatTimer = setInterval(() => this.pingChatHeartbeat(), 45000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+
+  private pingChatHeartbeat(): void {
+    if (!this.authService.isLoggedIn()) {
+      this.chatService.setUnreadCount(0);
+      return;
+    }
+    this.chatService.heartbeat().subscribe({ error: () => {} });
   }
 
   get topLevelCategories(): Category[] {

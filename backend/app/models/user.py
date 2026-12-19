@@ -55,6 +55,7 @@ class User(Base):
     store_description = Column(String, nullable=True)
     store_expires_at = Column(DateTime, nullable=True)
     store_policies = Column(JSONB, default=list, nullable=False)
+    last_active_at = Column(DateTime, nullable=True)
 
     roles = relationship("Role", secondary="user_role", back_populates="users")
     # Association rows, for code that needs the join object itself; `roles` is the usual accessor.

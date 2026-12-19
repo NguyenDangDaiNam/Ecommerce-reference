@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DECIMAL, Column, DateTime, ForeignKey, Index, Integer, SmallInteger, String, Text
+from sqlalchemy import DECIMAL, Boolean, Column, DateTime, ForeignKey, Index, Integer, SmallInteger, String, Text
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -96,3 +96,33 @@ class WalletTransaction(Base):
 
     user = relationship("User")
     product = relationship("Product")
+
+
+class ChatConversation(Base):
+    __tablename__ = "chat_conversation"
+
+    conversation_id = Column(Integer, primary_key=True, index=True)
+    buyer_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
+    seller_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("product.product_id", ondelete="SET NULL"), nullable=True)
+    last_message_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    buyer = relationship("User", foreign_keys=[buyer_id])
+    seller = relationship("User", foreign_keys=[seller_id])
+    product = relationship("Product")
+    messages = relationship("ChatMessage", back_populates="conversation", cascade="all, delete-orphan")
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_message"
+
+    message_id = Column(Integer, primary_key=True, index=True)
+    conversation_id = Column(Integer, ForeignKey("chat_conversation.conversation_id", ondelete="CASCADE"), nullable=False, index=True)
+    sender_id = Column(Integer, ForeignKey("user.user_id"), nullable=False, index=True)
+    content = Column(Text, nullable=False)
+    is_read = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    conversation = relationship("ChatConversation", back_populates="messages")
+    sender = relationship("User", foreign_keys=[sender_id])

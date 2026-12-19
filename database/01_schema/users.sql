@@ -24,7 +24,8 @@ CREATE TABLE "user" (
     store_name VARCHAR(120),
     store_description TEXT,
     store_expires_at TIMESTAMP,
-    store_policies JSONB NOT NULL DEFAULT '[]'::jsonb
+    store_policies JSONB NOT NULL DEFAULT '[]'::jsonb,
+    last_active_at TIMESTAMP
 );
 
 -- Indexes for performance and constraints

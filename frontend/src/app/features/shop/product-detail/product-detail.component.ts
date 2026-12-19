@@ -394,6 +394,23 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
     return !!this.product && this.currentUserId !== null && this.product.seller_id === this.currentUserId;
   }
 
+  messageSeller(): void {
+    if (!this.product) return;
+    if (!this.authService.isLoggedIn()) {
+      const modalEl = document.getElementById('loginModal');
+      if (modalEl) {
+        (window as any).bootstrap?.Modal.getOrCreateInstance(modalEl).show();
+      }
+      return;
+    }
+    this.router.navigate(['/messages'], {
+      queryParams: {
+        sellerId: this.product.seller_id,
+        productId: this.product.product_id
+      }
+    });
+  }
+
   isOwnReview(review: any): boolean {
     return this.currentUserId !== null && review.buyer_id === this.currentUserId;
   }

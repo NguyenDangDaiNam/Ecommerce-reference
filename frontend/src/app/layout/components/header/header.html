@@ -148,10 +148,18 @@
           </span>
         </button>
 
-        <!-- Contact pill (desktop) -->
-        <a routerLink="/contact" class="btn-header-pill d-none d-xl-inline-flex">
-          <i class="bi bi-chat-dots me-1"></i>Liên hệ
-        </a>
+        <!-- Messages pill (2-way Buyer <-> Seller chat) -->
+        <button
+          type="button"
+          class="btn-header-pill position-relative"
+          (click)="goToAuthRoute('/messages')"
+          title="Tin nhắn trao đổi với người bán / khách hàng">
+          <i class="bi bi-chat-dots me-1"></i>
+          <span class="d-none d-xl-inline">Tin nhắn</span>
+          <span class="cart-badge" *ngIf="(unreadChatCount$ | async) as unread" [class.d-none]="unread === 0">
+            {{ unread > 99 ? '99+' : unread }}
+          </span>
+        </button>
 
         <!-- Manage listings (logged in or prompts login) -->
         <button
@@ -272,9 +280,9 @@
                 <i class="bi bi-shield-check me-2 text-info"></i>Chính sách & An toàn
               </a>
             </li>
-            <li class="d-xl-none">
+            <li>
               <a class="dropdown-item py-2 rounded-3" routerLink="/contact">
-                <i class="bi bi-chat-dots me-2 text-secondary"></i>Liên hệ hỗ trợ
+                <i class="bi bi-headset me-2 text-secondary"></i>Hỗ trợ khách hàng
               </a>
             </li>
 

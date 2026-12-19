@@ -31,6 +31,7 @@
 \i 01_schema/shopping_cart_items.sql
 \i 01_schema/wishlists.sql
 \i 01_schema/product_questions.sql
+\i 01_schema/chat.sql
 \i 01_schema/reviews.sql
 \i 01_schema/product_reports.sql
 \i 01_schema/search_logs.sql
