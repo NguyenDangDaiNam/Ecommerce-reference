@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SeoService } from '../../core/services/seo.service';
 
+export type PolicyTab = 'terms' | 'services' | 'protection' | 'privacy' | 'risk';
+
 @Component({
   selector: 'app-policies',
   standalone: true,
@@ -14,19 +16,25 @@ export class PoliciesComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private seoService = inject(SeoService);
 
-  activeTab: 'terms' | 'escrow' | 'privacy' | 'risk' = 'terms';
+  activeTab: PolicyTab = 'terms';
 
   ngOnInit(): void {
     this.seoService.setPageMeta({
-      title: 'Chính sách, Quy chế sàn & Bảo vệ dữ liệu (NĐ 13/2023) | OldShop',
-      description: 'Quy chế hoạt động sàn TMĐT đồ cũ C2C OldShop, cơ chế ví đảm bảo Escrow, chính sách đổi trả và bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.',
+      title: 'Quy chế Sàn, Phí dịch vụ, Bảo vệ người mua & Dữ liệu cá nhân | OldShop',
+      description: 'Quy chế hoạt động sàn đồ cũ OldShop tuân thủ Nghị định 52/2013, NĐ 85/2021, Luật BVQLNTD 2023, NĐ 13/2023, Luật Bảo vệ dữ liệu cá nhân 2025 và NĐ 117/2025.',
       canonicalPath: '/policies'
     });
     this.route.queryParamMap.subscribe(params => {
       const tab = params.get('tab');
-      if (tab === 'terms' || tab === 'escrow' || tab === 'privacy' || tab === 'risk') {
+      if (tab === 'escrow' || tab === 'protection') {
+        this.activeTab = 'protection';
+      } else if (tab === 'terms' || tab === 'services' || tab === 'privacy' || tab === 'risk') {
         this.activeTab = tab;
       }
     });
+  }
+
+  setTab(tab: PolicyTab): void {
+    this.activeTab = tab;
   }
 }

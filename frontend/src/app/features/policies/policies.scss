@@ -1,9 +1,29 @@
-.nav-pills .nav-link {
-  color: #495057;
-  background: #f1f3f5;
-  font-weight: 600;
+.policies-page {
+  background: #f5f6f8;
+  min-height: 80vh;
 }
-.nav-pills .nav-link.active {
-  background: #0d6efd;
-  color: #fff;
+
+.nav-pills .nav-link {
+  color: #374151;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: #fff8e6;
+    border-color: #f59e0b;
+    color: #111827;
+  }
+
+  &.active {
+    background: #1f242b;
+    border-color: #1f242b;
+    color: #ffffff;
+  }
+}
+
+.smaller {
+  font-size: 0.8rem;
 }

@@ -32,10 +32,10 @@
         <h5 class="footer-title">Truy cập nhanh</h5>
         <ul class="footer-links">
           <li><a routerLink="/shop">Mua sắm</a></li>
-          <li><a routerLink="/auth/login">Đăng nhập</a></li>
           <li><a routerLink="/customer/cart">Giỏ hàng của bạn</a></li>
           <li><a routerLink="/customer/profile">Tài khoản</a></li>
-          <li><a href="#">Hỗ trợ khách hàng</a></li>
+          <li><a routerLink="/seller/services">Ví &amp; Gói Cửa hàng</a></li>
+          <li><a routerLink="/contact">Hỗ trợ khách hàng</a></li>
         </ul>
       </div>
 
@@ -83,11 +83,13 @@
         </div>
         <div class="col-md-6 text-md-end">
           <nav class="footer-bottom-nav">
-            <a routerLink="/policies" [queryParams]="{ tab: 'terms' }">Điều khoản sử dụng</a>
+            <a routerLink="/policies" [queryParams]="{ tab: 'terms' }">Quy chế sàn</a>
             <span class="separator">|</span>
-            <a routerLink="/policies" [queryParams]="{ tab: 'privacy' }">Bảo vệ dữ liệu (NĐ 13/2023)</a>
+            <a routerLink="/policies" [queryParams]="{ tab: 'services' }">Phí &amp; Cửa hàng</a>
             <span class="separator">|</span>
-            <a routerLink="/policies" [queryParams]="{ tab: 'escrow' }">Bảo vệ người mua &amp; Đổi trả</a>
+            <a routerLink="/policies" [queryParams]="{ tab: 'protection' }">Bảo vệ người mua</a>
+            <span class="separator">|</span>
+            <a routerLink="/policies" [queryParams]="{ tab: 'privacy' }">Bảo vệ dữ liệu</a>
           </nav>
         </div>
       </div>

@@ -1,157 +1,289 @@
-<div class="container py-5">
-  <div class="text-center mb-4">
-    <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2 mb-2">
-      <i class="bi bi-shield-check me-1"></i>Tuân thủ Pháp lý TMĐT Việt Nam
-    </span>
-    <h1 class="fw-bold mb-2">Quy chế Sàn, Chính sách Escrow &amp; Bảo vệ Dữ liệu</h1>
-    <p class="text-muted mx-auto" style="max-width: 720px;">
-      Công bố minh bạch theo Nghị định 52/2013/NĐ-CP (sửa đổi bởi NĐ 85/2021/NĐ-CP) về Thương mại điện tử và Nghị định 13/2023/NĐ-CP về Bảo vệ dữ liệu cá nhân.
-    </p>
-  </div>
+<div class="policies-page py-5">
+  <div class="container">
+    <!-- Header -->
+    <div class="text-center mb-4">
+      <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-2 mb-2 fw-semibold">
+        <i class="bi bi-shield-check me-1"></i>Minh bạch &amp; Tuân thủ Pháp luật Việt Nam
+      </span>
+      <h1 class="fw-bold text-dark mb-2">Quy chế Sàn, Chính sách Dịch vụ &amp; Bảo vệ Người dùng</h1>
+      <p class="text-muted mx-auto" style="max-width: 780px;">
+        Công bố công khai theo <strong>Nghị định 52/2013/NĐ-CP</strong> (sửa đổi bởi <strong>NĐ 85/2021/NĐ-CP</strong>),
+        <strong>Luật Bảo vệ quyền lợi người tiêu dùng 2023</strong>, <strong>Nghị định 13/2023/NĐ-CP</strong>,
+        <strong>Luật Bảo vệ dữ liệu cá nhân 2025</strong> và <strong>Nghị định 117/2025/NĐ-CP</strong> về quản lý thuế TMĐT.
+      </p>
+    </div>
 
-  <!-- Navigation Tabs -->
-  <ul class="nav nav-pills justify-content-center gap-2 mb-4">
-    <li class="nav-item">
-      <button class="nav-link rounded-pill px-4" [class.active]="activeTab === 'terms'" (click)="activeTab = 'terms'">
-        <i class="bi bi-file-earmark-text me-1"></i>Quy chế &amp; Điều khoản
-      </button>
-    </li>
-    <li class="nav-item">
-      <button class="nav-link rounded-pill px-4" [class.active]="activeTab === 'escrow'" (click)="activeTab = 'escrow'">
-        <i class="bi bi-lock-fill me-1"></i>Ví Escrow &amp; Đổi trả
-      </button>
-    </li>
-    <li class="nav-item">
-      <button class="nav-link rounded-pill px-4" [class.active]="activeTab === 'privacy'" (click)="activeTab = 'privacy'">
-        <i class="bi bi-person-lock me-1"></i>Bảo vệ Dữ liệu (NĐ 13/2023)
-      </button>
-    </li>
-    <li class="nav-item">
-      <button class="nav-link rounded-pill px-4" [class.active]="activeTab === 'risk'" (click)="activeTab = 'risk'">
-        <i class="bi bi-diagram-3 me-1"></i>Quản trị Rủi ro C2C
-      </button>
-    </li>
-  </ul>
+    <!-- Navigation Tabs -->
+    <ul class="nav nav-pills justify-content-center gap-2 mb-4 flex-wrap">
+      <li class="nav-item">
+        <button type="button" class="nav-link rounded-pill px-3 px-md-4" [class.active]="activeTab === 'terms'" (click)="setTab('terms')">
+          <i class="bi bi-file-earmark-text me-1"></i>Quy chế &amp; Đăng tin
+        </button>
+      </li>
+      <li class="nav-item">
+        <button type="button" class="nav-link rounded-pill px-3 px-md-4" [class.active]="activeTab === 'services'" (click)="setTab('services')">
+          <i class="bi bi-wallet2 me-1"></i>Phí dịch vụ, Cửa hàng &amp; Thuế
+        </button>
+      </li>
+      <li class="nav-item">
+        <button type="button" class="nav-link rounded-pill px-3 px-md-4" [class.active]="activeTab === 'protection'" (click)="setTab('protection')">
+          <i class="bi bi-shield-lock-fill me-1"></i>Bảo vệ người mua &amp; Đổi trả
+        </button>
+      </li>
+      <li class="nav-item">
+        <button type="button" class="nav-link rounded-pill px-3 px-md-4" [class.active]="activeTab === 'privacy'" (click)="setTab('privacy')">
+          <i class="bi bi-person-lock me-1"></i>Bảo vệ dữ liệu cá nhân
+        </button>
+      </li>
+      <li class="nav-item">
+        <button type="button" class="nav-link rounded-pill px-3 px-md-4" [class.active]="activeTab === 'risk'" (click)="setTab('risk')">
+          <i class="bi bi-exclamation-shield me-1"></i>An toàn giao dịch
+        </button>
+      </li>
+    </ul>
 
-  <!-- Tab 1: Quy chế & Thông tin pháp lý -->
-  <div *ngIf="activeTab === 'terms'" class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
-    <h4 class="fw-bold text-primary mb-3">1. Thông tin Đơn vị vận hành Sàn TMĐT OldShop</h4>
-    <div class="row g-3 mb-4 small">
-      <div class="col-md-6">
-        <div class="p-3 bg-light rounded-3 h-100">
-          <div><strong>Tên sàn giao dịch:</strong> OldShop — Chợ Đồ Cũ C2C &amp; O2O</div>
-          <div><strong>Đơn vị vận hành:</strong> Công ty TNHH TMĐT OldShop (Đồ án TMĐT)</div>
-          <div><strong>Trụ sở:</strong> TP. Hồ Chí Minh, Việt Nam</div>
+    <!-- TAB 1: QUY CHẾ SÀN & QUY ĐỊNH ĐĂNG TIN -->
+    <div *ngIf="activeTab === 'terms'" class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+      <h4 class="fw-bold text-dark mb-3">1. Thông tin Đơn vị vận hành Sàn OldShop</h4>
+      <div class="row g-3 mb-4 small">
+        <div class="col-md-6">
+          <div class="p-3 bg-light rounded-3 h-100 border">
+            <div class="mb-1"><strong>Tên sàn giao dịch:</strong> OldShop — Chợ Đồ Cũ Trực Tuyến</div>
+            <div class="mb-1"><strong>Đơn vị vận hành:</strong> Nhóm Dự án TMĐT OldShop</div>
+            <div><strong>Địa chỉ liên hệ:</strong> TP. Hồ Chí Minh, Việt Nam</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="p-3 bg-light rounded-3 h-100 border">
+            <div class="mb-1"><strong>Tổng đài hỗ trợ:</strong> +84 123 456 789 (08:00 – 22:00 hàng ngày)</div>
+            <div class="mb-1"><strong>Email tiếp nhận khiếu nại:</strong> support&#64;oldshop.vn</div>
+            <div><strong>Phạm vi:</strong> Kết nối mua bán đồ cũ giao tận nơi và gặp trực tiếp toàn quốc</div>
+          </div>
         </div>
       </div>
-      <div class="col-md-6">
-        <div class="p-3 bg-light rounded-3 h-100">
-          <div><strong>Hotline hỗ trợ:</strong> +84 123 456 789 (08:00 – 22:00)</div>
-          <div><strong>Email khiếu nại:</strong> support@oldshop.vn</div>
-          <div><strong>Mô hình:</strong> Sàn C2C kết hợp gặp mặt kiểm hàng O2O</div>
+
+      <h5 class="fw-bold text-dark mb-2">2. Quy định Đăng tin, Kiểm duyệt &amp; Chống tin trùng lặp</h5>
+      <ul class="text-muted lh-lg mb-4">
+        <li><strong>Kiểm duyệt trước khi hiển thị:</strong> Mọi tin đăng mới đều do Kiểm duyệt viên rà soát thông tin, hình ảnh thực tế, thang điểm độ mới (1–10), thời hạn bảo hành và hình thức nhận hàng trước khi công khai.</li>
+        <li><strong>Thời hạn hiển thị tin:</strong> Tin của tài khoản <strong>Cá nhân</strong> hiển thị tối đa <strong>30 ngày</strong> (tối đa 5 tin đang hoạt động cùng lúc); tin của tài khoản <strong>Cửa hàng</strong> hiển thị <strong>60 ngày</strong> và không giới hạn số lượng tin.</li>
+        <li><strong>Cấm đăng tin trùng lặp:</strong> Không được đăng nhiều tin giống nhau cho cùng một món đồ để chiếm vị trí đầu danh sách. Tin trùng lặp hoặc sai chuyên mục sẽ bị từ chối hoặc ẩn khỏi sàn.</li>
+        <li><strong>Điểm uy tín tài khoản:</strong> Mỗi tài khoản khởi tạo với <strong>100/100 điểm uy tín</strong>. Vi phạm quy định đăng tin, bình luận xấu hoặc bán hàng sai mô tả sẽ bị trừ điểm; tài khoản dưới <strong>50 điểm</strong> tự động khóa thanh toán khi nhận hàng (COD) và bị khóa tài khoản nếu về <strong>0 điểm</strong>.</li>
+      </ul>
+
+      <h5 class="fw-bold text-dark mb-2">3. Danh mục hàng hóa cấm đăng bán &amp; Trách nhiệm gỡ bỏ</h5>
+      <p class="text-muted small mb-2">
+        Thực hiện theo <strong>Khoản 8 Điều 36 Nghị định 52/2013/NĐ-CP</strong> (sửa đổi bởi <strong>Nghị định 85/2021/NĐ-CP</strong>) và <strong>Luật Thương mại 2005</strong>:
+      </p>
+      <ul class="text-muted lh-lg mb-4">
+        <li>Nghiêm cấm đăng bán: vũ khí, chất cháy nổ, chất ma túy/chất cấm, thuốc kê đơn, hàng giả/hàng nhái xâm phạm quyền sở hữu trí tuệ, giấy tờ tùy thân, tài khoản ngân hàng, thiết bị nghe lén hoặc tài sản có nguồn gốc bất hợp pháp.</li>
+        <li><strong>Cơ chế xử lý nhanh:</strong> OldShop ngăn chặn ngay khi kiểm duyệt, tiếp nhận báo cáo vi phạm từ cộng đồng và <strong>gỡ bỏ trong vòng 24 giờ</strong> kể từ khi nhận yêu cầu từ cơ quan quản lý nhà nước có thẩm quyền.</li>
+      </ul>
+
+      <h5 class="fw-bold text-dark mb-2">4. Cam kết theo Luật Bảo vệ quyền lợi người tiêu dùng 2023</h5>
+      <ul class="text-muted lh-lg mb-0">
+        <li><strong>Minh bạch đánh giá:</strong> Nghiêm cấm tạo đánh giá ảo hoặc che giấu đánh giá tiêu cực. Hệ thống chỉ mở chức năng đánh giá cho tài khoản đã hoàn tất mua hàng thật.</li>
+        <li><strong>Hỗ trợ giải quyết tranh chấp:</strong> Lưu trữ đầy đủ thông tin tài khoản, lịch sử đơn hàng và phối hợp cung cấp thông tin người bán khi phát sinh khiếu nại chính đáng hoặc theo yêu cầu cơ quan chức năng.</li>
+      </ul>
+    </div>
+
+    <!-- TAB 2: PHÍ DỊCH VỤ, CỬA HÀNG & THUẾ -->
+    <div *ngIf="activeTab === 'services'" class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+      <h4 class="fw-bold text-dark mb-3">1. Biểu phí Sàn &amp; Dịch vụ tăng hiển thị</h4>
+      <div class="alert alert-light border rounded-3 small mb-4">
+        <i class="bi bi-info-circle-fill text-warning me-2"></i>
+        <strong>Hoa hồng đơn giao tận nơi:</strong> OldShop thu <strong>5%</strong> trên giá trị sản phẩm (không tính trên phí giao hàng) khi đơn hàng giao tận nơi hoàn tất thành công. Các tin đăng <strong>gặp trực tiếp</strong> không thu hoa hồng giao dịch.
+      </div>
+
+      <div class="table-responsive mb-4">
+        <table class="table table-bordered align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Gói dịch vụ</th>
+              <th>Quyền lợi hiển thị</th>
+              <th class="text-end">Giá niêm yết (chưa thuế)</th>
+              <th class="text-end">Giá cho Cửa hàng (-20%)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="fw-semibold">Đẩy tin 1 ngày</td>
+              <td>Đưa tin lên nhóm đầu danh sách trong 24 giờ</td>
+              <td class="text-end">5.000 đ</td>
+              <td class="text-end text-success fw-semibold">4.000 đ</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">Đẩy tin 3 ngày</td>
+              <td>Giữ vị trí nổi bật liên tục 3 ngày</td>
+              <td class="text-end">14.000 đ</td>
+              <td class="text-end text-success fw-semibold">11.200 đ</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">Đẩy tin 7 ngày</td>
+              <td>Tối ưu lượt xem cả tuần</td>
+              <td class="text-end">32.000 đ</td>
+              <td class="text-end text-success fw-semibold">25.600 đ</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">Tin ưu tiên (Top đầu 7 ngày)</td>
+              <td>Xếp trên nhóm đẩy tin thường kèm nhãn <strong>Ưu tiên</strong> nổi bật</td>
+              <td class="text-end">30.000 đ</td>
+              <td class="text-end text-success fw-semibold">24.000 đ</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h5 class="fw-bold text-dark mb-2">2. Phân hạng Người bán Cá nhân vs Cửa hàng</h5>
+      <div class="row g-3 mb-4 small">
+        <div class="col-md-6">
+          <div class="p-3 bg-light rounded-3 border h-100">
+            <div class="fw-bold text-dark mb-2">Tài khoản Cá nhân (Miễn phí)</div>
+            <ul class="text-muted mb-0 ps-3 lh-lg">
+              <li>Tối đa <strong>5 tin</strong> đang hoạt động cùng lúc.</li>
+              <li>Thời hạn hiển thị mỗi tin: <strong>30 ngày</strong>.</li>
+              <li>Sử dụng đầy đủ tính năng bán hàng, hỏi đáp và đẩy tin theo giá niêm yết.</li>
+            </ul>
+          </div>
         </div>
+        <div class="col-md-6">
+          <div class="p-3 rounded-3 border border-warning bg-warning-subtle bg-opacity-25 h-100">
+            <div class="fw-bold text-dark mb-2"><i class="bi bi-patch-check-fill text-warning me-1"></i>Tài khoản Cửa hàng (199k/1th • 500k/3th • 900k/6th)</div>
+            <ul class="text-muted mb-0 ps-3 lh-lg">
+              <li>Đăng tin <strong>không giới hạn</strong>, thời hạn hiển thị <strong>60 ngày/tin</strong>.</li>
+              <li>Có huy hiệu <strong>Cửa hàng</strong>, trang gian hàng riêng và <strong>giảm 20%</strong> phí đẩy tin.</li>
+              <li>Được bật tối đa <strong>4 cam kết cửa hàng</strong> (Đổi trả 7 ngày, Bảo hành, Thu cũ đổi mới, Hỗ trợ vận chuyển, Kiểm tra trực tiếp).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <h5 class="fw-bold text-dark mb-2">3. Quy định Thuế GTGT 8%, Nghĩa vụ thuế &amp; Hoàn phí vào Ví OldShop</h5>
+      <ul class="text-muted lh-lg mb-0">
+        <li><strong>Thuế GTGT 8%:</strong> Mức giá dịch vụ Đẩy tin, Tin ưu tiên và Gói Cửa hàng niêm yết ở trên <strong>chưa bao gồm 8% thuế GTGT</strong>. Phần thuế được hiển thị tách biệt và cộng minh bạch trước khi người bán xác nhận thanh toán từ Ví OldShop.</li>
+        <li><strong>Hoàn tiền tự động khi không đạt duyệt lần đầu:</strong> Nếu tin đăng có mua gói Đẩy tin hoặc Tin ưu tiên bị Kiểm duyệt viên từ chối ngay ở <strong>lần kiểm duyệt đầu tiên</strong>, hệ thống <strong>tự động hoàn 100% phí dịch vụ gốc (không gồm thuế GTGT)</strong> về Ví OldShop để người bán tái sử dụng cho tin khác.</li>
+        <li><strong>Trách nhiệm với Cam kết Cửa hàng:</strong> Cửa hàng phải thực hiện đúng các cam kết đã công bố trên trang gian hàng. Trường hợp gian lận hoặc phát sinh nhiều khiếu nại xác thực, OldShop có quyền thu hồi huy hiệu Cửa hàng và trừ điểm uy tín.</li>
+        <li><strong>Tuân thủ quản lý thuế TMĐT (Nghị định 117/2025/NĐ-CP):</strong> OldShop lưu trữ minh bạch toàn bộ lịch sử đơn hàng, doanh thu và giao dịch ví nhằm phục vụ đối soát và phối hợp kê khai, cung cấp thông tin thuế cho cơ quan quản lý theo đúng quy định pháp luật hiện hành.</li>
+      </ul>
+    </div>
+
+    <!-- TAB 3: BẢO VỆ NGƯỜI MUA & ĐỔI TRẢ -->
+    <div *ngIf="activeTab === 'protection'" class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+      <h4 class="fw-bold text-success mb-3">1. Cơ chế Giữ tiền an toàn cho đơn Giao tận nơi</h4>
+      <div class="row g-3 mb-4">
+        <div class="col-md-3 col-6">
+          <div class="p-3 border rounded-4 h-100 text-center bg-light">
+            <div class="fs-2 text-warning mb-2"><i class="bi bi-qr-code-scan"></i></div>
+            <div class="fw-bold small mb-1">Bước 1: Đặt &amp; Thanh toán</div>
+            <div class="smaller text-muted">Đơn tự tách riêng theo từng người bán. Giữ hàng 15 phút khi quét QR.</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="p-3 border rounded-4 h-100 text-center bg-light">
+            <div class="fs-2 text-primary mb-2"><i class="bi bi-safe2"></i></div>
+            <div class="fw-bold small mb-1">Bước 2: Sàn giữ hộ tiền</div>
+            <div class="smaller text-muted">Tiền được sàn giữ an toàn, chưa chuyển ngay cho người bán.</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="p-3 border rounded-4 h-100 text-center bg-light">
+            <div class="fs-2 text-info mb-2"><i class="bi bi-box-seam"></i></div>
+            <div class="fw-bold small mb-1">Bước 3: Nhận &amp; Kiểm hàng</div>
+            <div class="smaller text-muted">Người mua nhận hàng, đối chiếu tình trạng thực tế với mô tả.</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="p-3 border rounded-4 h-100 text-center bg-light">
+            <div class="fs-2 text-success mb-2"><i class="bi bi-check-circle-fill"></i></div>
+            <div class="fw-bold small mb-1">Bước 4: Chuyển tiền / Hoàn tiền</div>
+            <div class="smaller text-muted">Nhận đúng hàng → chuyển tiền người bán. Có lỗi → sàn phân xử hoàn tiền.</div>
+          </div>
+        </div>
+      </div>
+
+      <h5 class="fw-bold text-dark mb-2">2. Điều kiện Khiếu nại &amp; Hoàn tiền</h5>
+      <ul class="text-muted lh-lg mb-4">
+        <li>Người mua có quyền mở Khiếu nại kèm tối đa <strong>4 ảnh minh chứng</strong> ngay khi đơn ở trạng thái <em>Đang giao</em> hoặc <em>Đã giao</em> (trước khi bấm <em>Đã nhận được hàng</em>).</li>
+        <li>Nếu Kiểm duyệt viên xác nhận hàng sai mô tả/hư hỏng: hệ thống hoàn lại tiền cho người mua, hoàn tồn kho sản phẩm và trừ <strong>15 điểm uy tín</strong> người bán.</li>
+        <li>Nếu khiếu nại không có căn cứ: Kiểm duyệt viên từ chối khiếu nại và chuyển tiền thanh toán cho người bán.</li>
+      </ul>
+
+      <h5 class="fw-bold text-dark mb-2">3. Phân định trách nhiệm giữa Giao tận nơi và Gặp trực tiếp</h5>
+      <div class="alert alert-warning border-0 rounded-4 mb-0">
+        <div class="fw-bold text-dark mb-1"><i class="bi bi-exclamation-triangle-fill me-2"></i>Lưu ý quan trọng khi giao dịch Gặp trực tiếp</div>
+        <p class="small text-dark mb-0 lh-lg">
+          Cơ chế <strong>Giữ tiền an toàn</strong> chỉ áp dụng cho các đơn hàng được đặt và thanh toán trực tuyến trên hệ thống OldShop.
+          Đối với hình thức <strong>Gặp trực tiếp</strong> (0đ phí vận chuyển), OldShop đóng vai trò kết nối tin đăng đã kiểm duyệt và hiển thị điểm uy tín người bán.
+          Người mua vui lòng hẹn gặp tại nơi công cộng, kiểm tra kỹ sản phẩm trước khi trả tiền mặt và <strong>tuyệt đối không chuyển khoản đặt cọc ngoài sàn</strong>.
+        </p>
       </div>
     </div>
 
-    <h5 class="fw-bold mb-2">2. Trách nhiệm của Người bán &amp; Người mua</h5>
-    <ul class="text-muted lh-lg">
-      <li><strong>Người bán:</strong> Mô tả trung thực tình trạng đồ cũ (thang điểm độ mới 1–10), thời hạn bảo hành, khu vực giao nhận; không đăng bán hàng giả, hàng cấm. Mỗi tin đăng đều qua khâu Kiểm duyệt viên (Moderator) trước khi hiển thị.</li>
-      <li><strong>Người mua:</strong> Kiểm tra kỹ thông số, hỏi công khai trên mục Hỏi &amp; Đáp (Q&amp;A) trước khi đặt. Điểm uy tín mặc định là <strong>100/100</strong>; tài khoản dưới <strong>50 điểm</strong> sẽ tự động khóa COD và chỉ được thanh toán trực tuyến.</li>
-      <li><strong>Phí dịch vụ sàn:</strong> OldShop thu <strong>5% hoa hồng</strong> trên giá trị hàng hóa (không tính trên phí vận chuyển) khi đơn hàng hoàn tất thành công.</li>
-    </ul>
-  </div>
+    <!-- TAB 4: BẢO VỆ DỮ LIỆU CÁ NHÂN -->
+    <div *ngIf="activeTab === 'privacy'" class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+      <h4 class="fw-bold text-primary mb-3">Chính sách Bảo vệ Dữ liệu Cá nhân</h4>
+      <p class="text-muted">
+        Tuân thủ <strong>Nghị định 13/2023/NĐ-CP</strong> và <strong>Luật Bảo vệ dữ liệu cá nhân 2025</strong> (có hiệu lực từ 01/01/2026), OldShop cam kết thu thập, lưu trữ và xử lý dữ liệu cá nhân minh bạch, đúng mục đích và bảo mật tối đa.
+      </p>
+      <ul class="text-muted lh-lg mb-0">
+        <li><strong>Nguyên tắc đồng ý rõ ràng:</strong> Dữ liệu chỉ được thu thập khi có sự xác nhận chủ động của bạn (đánh dấu đồng ý tại bước Đăng ký và Đặt hàng). OldShop tuyệt đối <strong>không áp dụng</strong> hình thức ngầm định "im lặng là đồng ý".</li>
+        <li><strong>Phạm vi dữ liệu thu thập:</strong> Thông tin tài khoản (họ tên, email, số điện thoại), địa chỉ giao nhận, lịch sử đơn hàng &amp; Ví OldShop, từ khóa tìm kiếm và hình ảnh minh chứng khiếu nại.</li>
+        <li><strong>Mục đích xử lý:</strong> Xác thực tài khoản, tính phí giao hàng, tách đơn theo từng người bán, giữ tiền &amp; đối soát thanh toán, phòng chống gian lận và hỗ trợ giải quyết tranh chấp.</li>
+        <li><strong>Quyền của chủ thể dữ liệu:</strong> Bạn có quyền được biết, quyền truy cập và tự chỉnh sửa thông tin tại <a routerLink="/customer/profile" class="fw-semibold">Hồ sơ cá nhân</a>, quyền rút lại sự đồng ý và quyền yêu cầu xóa dữ liệu qua <a routerLink="/contact" class="fw-semibold">Liên hệ hỗ trợ</a>.</li>
+        <li><strong>Biện pháp bảo vệ:</strong> Mật khẩu được mã hóa một chiều an toàn, phiên đăng nhập bảo vệ bằng mã xác thực định danh, mọi giao dịch nạp ví/thanh toán đều được ghi nhật ký đối soát và không chia sẻ cho bên thứ ba vì mục đích thương mại khi chưa có sự đồng ý.</li>
+      </ul>
+    </div>
 
-  <!-- Tab 2: Ví Escrow & Đổi trả -->
-  <div *ngIf="activeTab === 'escrow'" class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
-    <h4 class="fw-bold text-success mb-3">Cơ chế Ví Đảm bảo (Escrow) &amp; Chính sách Đổi trả / Khiếu nại</h4>
-    <div class="row g-3 mb-4">
-      <div class="col-md-3">
-        <div class="p-3 border rounded-4 h-100 text-center">
-          <div class="fs-2 text-primary mb-2"><i class="bi bi-qr-code-scan"></i></div>
-          <div class="fw-bold small mb-1">Bước 1: Đặt &amp; Thanh toán</div>
-          <div class="small text-muted">Tách đơn theo từng Seller. Giữ kho 15 phút cho VietQR (NAPAS 247).</div>
-        </div>
-      </div>
-      <div class="col-md-3">
-        <div class="p-3 border rounded-4 h-100 text-center">
-          <div class="fs-2 text-info mb-2"><i class="bi bi-safe2"></i></div>
-          <div class="fw-bold small mb-1">Bước 2: Tạm giữ Escrow</div>
-          <div class="small text-muted">Tiền vào ví trung gian OldShop, chưa chuyển ngay cho Người bán.</div>
-        </div>
-      </div>
-      <div class="col-md-3">
-        <div class="p-3 border rounded-4 h-100 text-center">
-          <div class="fs-2 text-warning mb-2"><i class="bi bi-box-seam"></i></div>
-          <div class="fw-bold small mb-1">Bước 3: Giao &amp; Kiểm hàng</div>
-          <div class="small text-muted">Giao tận nơi hoặc gặp mặt O2O (0đ phí ship) để kiểm tra trực tiếp.</div>
-        </div>
-      </div>
-      <div class="col-md-3">
-        <div class="p-3 border rounded-4 h-100 text-center">
-          <div class="fs-2 text-success mb-2"><i class="bi bi-check-circle-fill"></i></div>
-          <div class="fw-bold small mb-1">Bước 4: Giải ngân / Hoàn tiền</div>
-          <div class="small text-muted">Buyer xác nhận → giải ngân Seller. Có khiếu nại → Moderator phân xử.</div>
-        </div>
+    <!-- TAB 5: AN TOÀN GIAO DỊCH & PHÒNG NGỪA RỦI RO -->
+    <div *ngIf="activeTab === 'risk'" class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+      <h4 class="fw-bold text-danger mb-3">Hướng dẫn An toàn Giao dịch &amp; Phòng ngừa Rủi ro</h4>
+      <div class="table-responsive">
+        <table class="table table-bordered align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 22%;">Tình huống rủi ro</th>
+              <th style="width: 34%;">Vấn đề thường gặp khi mua đồ cũ</th>
+              <th>Cách OldShop bảo vệ bạn</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="fw-bold">Lỗi chuyển khoản / Trùng lệnh</td>
+              <td>Đã chuyển khoản QR nhưng hệ thống chậm cập nhật hoặc báo nhận tiền lặp lại</td>
+              <td>Mỗi giao dịch có mã đối chiếu duy nhất chống ghi nhận trùng; đội ngũ Quản trị hỗ trợ kiểm tra &amp; xác nhận thủ công ngay khi cần.</td>
+            </tr>
+            <tr>
+              <td class="fw-bold">Tranh mua cùng 1 món đồ</td>
+              <td>Đồ cũ thường chỉ còn 1 chiếc, nhiều người bấm đặt cùng lúc hoặc đặt giữ chỗ rồi bỏ</td>
+              <td>Hệ thống khóa số lượng tức thời lúc đặt hàng; đơn chuyển khoản quá <strong>15 phút</strong> chưa thanh toán sẽ tự động hủy để nhường lại cho người mua khác.</td>
+            </tr>
+            <tr>
+              <td class="fw-bold">Hàng lỗi / Sai mô tả</td>
+              <td>Nhận được sản phẩm trầy xước nặng hơn mô tả hoặc không đúng hình ảnh đăng bán</td>
+              <td>Tin đăng được kiểm duyệt trước khi lên sàn; tiền thanh toán được <strong>sàn giữ hộ</strong> cho đến khi bạn xác nhận đúng hàng hoặc mở khiếu nại kèm ảnh minh chứng.</td>
+            </tr>
+            <tr>
+              <td class="fw-bold">Bom hàng / Đánh giá ảo</td>
+              <td>Tài khoản ảo đặt COD rồi hủy nhiều lần hoặc đánh giá xấu để hạ uy tín người bán</td>
+              <td>Hệ thống <strong>Điểm uy tín (100đ)</strong> tự khóa COD khi dưới 50đ; chỉ khách đã mua hàng thật mới được viết đánh giá.</td>
+            </tr>
+            <tr>
+              <td class="fw-bold">Rủi ro khi gặp trực tiếp</td>
+              <td>Kẻ gian yêu cầu chuyển khoản đặt cọc trước qua tin nhắn ngoài sàn rồi chặn liên lạc</td>
+              <td>Khuyến cáo gặp kiểm hàng trực tiếp tại nơi công cộng, ưu tiên gian hàng có huy hiệu <strong>Cửa hàng</strong> &amp; điểm uy tín cao, tuyệt đối không chuyển cọc ngoài sàn.</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
-    <h5 class="fw-bold mb-2">Điều kiện Khiếu nại &amp; Hoàn tiền</h5>
-    <ul class="text-muted lh-lg mb-0">
-      <li>Người mua có quyền mở Khiếu nại kèm tối đa <strong>4 ảnh minh chứng</strong> ngay khi đơn ở trạng thái <em>Đang giao</em> hoặc <em>Đã giao</em> (trước khi bấm <em>Đã nhận được hàng</em>).</li>
-      <li>Nếu Kiểm duyệt viên chấp nhận hoàn tiền: tiền Escrow được hoàn về ví Người mua, sản phẩm được hoàn tồn kho và Người bán bị trừ <strong>15 điểm uy tín</strong>.</li>
-      <li>Nếu khiếu nại không hợp lệ: Kiểm duyệt viên từ chối khiếu nại và giải ngân tiền Escrow cho Người bán.</li>
-    </ul>
-  </div>
-
-  <!-- Tab 3: Bảo vệ Dữ liệu cá nhân (NĐ 13/2023) -->
-  <div *ngIf="activeTab === 'privacy'" class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
-    <h4 class="fw-bold text-primary mb-3">Chính sách Bảo vệ Dữ liệu Cá nhân (Nghị định 13/2023/NĐ-CP)</h4>
-    <p class="text-muted">
-      OldShop cam kết thu thập, xử lý và lưu trữ dữ liệu cá nhân của người dùng đúng mục đích, minh bạch và chỉ khi có sự đồng ý rõ ràng của chủ thể dữ liệu.
-    </p>
-    <ul class="text-muted lh-lg">
-      <li><strong>Dữ liệu thu thập:</strong> Họ tên, email, số điện thoại, địa chỉ giao nhận, lịch sử giao dịch, nhật ký tìm kiếm và bằng chứng khiếu nại.</li>
-      <li><strong>Mục đích xử lý:</strong> Xác thực tài khoản, tính phí vận chuyển, tách đơn và giao nhận hàng, đối soát thanh toán VietQR/Escrow, phòng chống gian lận giao dịch và giải quyết tranh chấp.</li>
-      <li><strong>Quyền của Chủ thể dữ liệu (Điều 9 NĐ 13/2023):</strong> Người dùng có quyền được biết, quyền đồng ý/rút lại sự đồng ý, quyền truy cập, chỉnh sửa thông tin cá nhân tại <a routerLink="/customer/profile">Hồ sơ cá nhân</a> và quyền yêu cầu xóa dữ liệu qua <a routerLink="/contact">Liên hệ hỗ trợ</a>.</li>
-      <li><strong>An toàn dữ liệu:</strong> Mật khẩu được băm bằng thuật toán bảo mật (bcrypt), phiên đăng nhập dùng JWT, Webhook thanh toán xác thực chữ ký HMAC-SHA256 và chống trùng bằng <code>idempotency_key</code>.</li>
-    </ul>
-  </div>
-
-  <!-- Tab 4: Ma trận Quản trị Rủi ro C2C -->
-  <div *ngIf="activeTab === 'risk'" class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
-    <h4 class="fw-bold text-danger mb-3">Ma trận Quản trị Rủi ro Giao dịch C2C</h4>
-    <div class="table-responsive">
-      <table class="table table-bordered align-middle small mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>Nhóm rủi ro</th>
-            <th>Tình huống thực tế</th>
-            <th>Cơ chế phòng ngừa trên OldShop</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="fw-bold">Gian lận thanh toán</td>
-            <td>Khách đã chuyển khoản nhưng rớt Webhook; hoặc Webhook bắn lặp 2 lần</td>
-            <td>Chữ ký <strong>HMAC-SHA256</strong> + khóa chống trùng <strong>idempotency_key</strong> + màn hình <strong>Admin Đối soát thủ công</strong>.</td>
-          </tr>
-          <tr>
-            <td class="fw-bold">Giam kho / Tranh mua</td>
-            <td>Nhiều người mua cùng đặt món đồ cũ duy nhất (`quantity = 1`) hoặc giữ đơn không trả tiền</td>
-            <td>Khóa dòng <code>SELECT ... FOR UPDATE</code> khi checkout + tự động hủy đơn &amp; hoàn kho sau <strong>15 phút</strong> quá hạn.</td>
-          </tr>
-          <tr>
-            <td class="fw-bold">Hàng không đúng mô tả</td>
-            <td>Người bán giao đồ cũ bị lỗi, tráo hàng hoặc khác ảnh đăng</td>
-            <td>Giữ tiền trong <strong>Ví Escrow</strong>, kiểm duyệt tin đăng trước khi lên sàn, hỗ trợ gặp mặt O2O và phân xử khiếu nại kèm ảnh minh chứng.</td>
-          </tr>
-          <tr>
-            <td class="fw-bold">Bom hàng / Spam đánh giá</td>
-            <td>Tài khoản ảo đặt COD rồi hủy hàng loạt hoặc spam review 1 sao</td>
-            <td>Hệ thống <strong>Trust Score (100đ)</strong> tự khóa COD khi &lt; 50đ; chỉ cho phép đánh giá khi đã mua hàng thật (Verified Purchase).</td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- Bottom CTA -->
+    <div class="text-center mt-4">
+      <a routerLink="/seller/services" class="btn btn-warning text-dark fw-bold rounded-pill px-4 me-2">
+        <i class="bi bi-wallet2 me-1"></i>Xem Ví &amp; Gói Cửa hàng
+      </a>
+      <a routerLink="/contact" class="btn btn-outline-dark rounded-pill px-4 fw-semibold">
+        <i class="bi bi-headset me-1"></i>Liên hệ hỗ trợ
+      </a>
     </div>
   </div>
 </div>
